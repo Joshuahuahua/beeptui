@@ -205,6 +205,8 @@ export function App({
   const pendingCount = useRef('')
 
   useKeyboard((key) => {
+    // A child (Compose's Esc) already handled this key.
+    if (key.defaultPrevented) return
     // Read live state (the closure's `state` can be stale under fast input).
     const s = store.getState()
 

@@ -108,6 +108,9 @@ export function Compose({
         // can't linger on the next message.
         if (replyContext) onCancelReply?.()
         if (editing) onCancelEdit?.()
+        // Claim the key: the App's handler sees the new focus and would treat the
+        // same Esc as "back" out of the conversation.
+        key.preventDefault()
         onBlur()
         break
       case 'none':

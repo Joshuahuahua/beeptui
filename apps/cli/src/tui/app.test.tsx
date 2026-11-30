@@ -388,6 +388,19 @@ describe('App shell', () => {
       expect(frame).not.toContain('q quit')
     })
 
+    test('Esc in compose returns to the conversation, not the chat list', async () => {
+      const store = openChatStore()
+      const { renderOnce, mockInput } = await renderApp(store)
+      await renderOnce()
+      await mockInput.pressKey('i')
+      await renderOnce()
+      expect(store.getState().focus).toBe('compose')
+      await mockInput.pressKey('ESCAPE')
+      await new Promise((r) => setTimeout(r, 50))
+      await renderOnce()
+      expect(store.getState().focus).toBe('conversation')
+    })
+
     test('Enter sends the draft via the explicit onSend callback', async () => {
       const store = openChatStore()
       store.dispatch({ type: 'draft/changed', chatId: 'c1', text: 'ship it' })
