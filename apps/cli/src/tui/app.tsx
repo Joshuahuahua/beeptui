@@ -29,6 +29,7 @@ import { ThemePicker } from '@/tui/components/ThemePicker.tsx'
 import { StatusBar } from '@/tui/components/StatusBar.tsx'
 import { ConversationView, type ConversationMenu } from '@/tui/components/ConversationView.tsx'
 import type { ImagePreviewCache } from '@/tui/image-preview-cache.ts'
+import { searchEmoji } from '@/state/emoji-data.ts'
 import { htmlToPlainText } from '@/state/message-html.ts'
 import { IMAGE_TOKEN } from '@/state/types.ts'
 import { Compose } from '@/tui/components/Compose.tsx'
@@ -366,6 +367,8 @@ export function App({
         store.dispatch({ type: 'emojiPicker/moved', delta: -1 })
       } else if (key.name === 'right' || key.sequence === 'l') {
         store.dispatch({ type: 'emojiPicker/moved', delta: 1 })
+      } else if (key.sequence === '/') {
+        store.dispatch({ type: 'overlay/opened', overlay: 'emojiSearch' })
       } else if (key.name === 'return' || key.name === 'enter') {
         const emoji = QUICK_REACTIONS[s.emojiCursor]
         const target = selectSelectedMessage(s)
@@ -373,6 +376,36 @@ export function App({
           onReact(s.selectedChatId, target.id, emoji)
         }
         store.dispatch({ type: 'overlay/closed' })
+      }
+      return
+    }
+
+    // Free emoji search: typed text (or a pasted emoji) filters; ⏎ reacts with the
+    // highlighted result; Esc steps back to the quick picker.
+    if (s.overlay === 'emojiSearch') {
+      if (key.name === 'escape') {
+        store.dispatch({ type: 'overlay/opened', overlay: 'emojiPicker' })
+      } else if (key.name === 'up') {
+        store.dispatch({ type: 'emojiSearch/moved', delta: -1 })
+      } else if (key.name === 'down') {
+        store.dispatch({ type: 'emojiSearch/moved', delta: 1 })
+      } else if (key.name === 'return' || key.name === 'enter') {
+        const emoji = searchEmoji(s.emojiQuery)[s.emojiResultCursor]?.emoji
+        const target = selectSelectedMessage(s)
+        if (emoji !== undefined && target !== null && s.selectedChatId !== null) {
+          onReact(s.selectedChatId, target.id, emoji)
+        }
+        store.dispatch({ type: 'overlay/closed' })
+      } else if (key.name === 'backspace') {
+        store.dispatch({
+          type: 'emojiSearch/queryChanged',
+          query: Array.from(s.emojiQuery).slice(0, -1).join(''),
+        })
+      } else if (key.ctrl !== true && key.meta !== true) {
+        const seq = key.name === 'space' ? ' ' : (key.sequence ?? '')
+        if (seq.length > 0 && seq >= ' ' && !seq.startsWith('\u001b')) {
+          store.dispatch({ type: 'emojiSearch/queryChanged', query: s.emojiQuery + seq })
+        }
       }
       return
     }
@@ -697,7 +730,9 @@ export function App({
       ? { kind: 'actions', actionCursor: state.actionCursor }
       : state.overlay === 'emojiPicker'
         ? { kind: 'emoji', emojiCursor: state.emojiCursor }
-        : null
+        : state.overlay === 'emojiSearch'
+          ? { kind: 'emojiSearch', query: state.emojiQuery, cursor: state.emojiResultCursor }
+          : null
 
   return (
     <ThemeProvider theme={theme}>

@@ -200,7 +200,7 @@ export const MESSAGE_SELECT_HELP: ReadonlyArray<{ display: string; description: 
   { display: 'e', description: 'Edit your own message' },
   { display: 'o', description: 'Open its attachment' },
   { display: 's', description: 'Save its attachment to Downloads' },
-  { display: 'h / l · ← / →', description: 'In the emoji picker: move' },
+  { display: 'h / l · ← / →', description: 'Emoji: move · / search' },
 ]
 
 const CONTEXT_TITLES: Record<KeyContext, string> = {

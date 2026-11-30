@@ -17,6 +17,7 @@ import {
 } from '@/state/conversation-scroll.ts'
 import { ConversationActionMenu } from '@/tui/components/ConversationActionMenu.tsx'
 import { EmojiPicker } from '@/tui/components/EmojiPicker.tsx'
+import { EmojiSearch } from '@/tui/components/EmojiSearch.tsx'
 import { conversationActionsFor, type ConversationAction } from '@/state/reactions.ts'
 import { useTheme } from '@/tui/theme/context.tsx'
 import type { Theme } from '@/tui/theme/theme.ts'
@@ -24,7 +25,10 @@ import type { Theme } from '@/tui/theme/theme.ts'
 /** The floating menu open over the message cursor, if any. Positioned by this
  *  component just under (or above) the selected message row. */
 export type ConversationMenu =
-  { kind: 'actions'; actionCursor: number } | { kind: 'emoji'; emojiCursor: number } | null
+  | { kind: 'actions'; actionCursor: number }
+  | { kind: 'emoji'; emojiCursor: number }
+  | { kind: 'emojiSearch'; query: string; cursor: number }
+  | null
 
 export interface ConversationViewProps {
   conversation: ActiveConversation
@@ -57,6 +61,7 @@ function menuHeight(
   actions: readonly ConversationAction[]
 ): number {
   // border (2) + hint (1) + content rows.
+  if (menu.kind === 'emojiSearch') return 2 + 1 + 1 + 8 // border, hint, query, <=8 results
   return menu.kind === 'emoji' ? 2 + 1 + 1 : 2 + 1 + actions.length
 }
 
@@ -287,6 +292,8 @@ export const ConversationView = memo(function ConversationView({
           <box style={{ position: 'absolute', top: menuTop, left: CARET_GUTTER, zIndex: 20 }}>
             {menu.kind === 'actions' ? (
               <ConversationActionMenu cursor={menu.actionCursor} actions={menuActions} />
+            ) : menu.kind === 'emojiSearch' ? (
+              <EmojiSearch query={menu.query} cursor={menu.cursor} />
             ) : (
               <EmojiPicker cursor={menu.emojiCursor} />
             )}

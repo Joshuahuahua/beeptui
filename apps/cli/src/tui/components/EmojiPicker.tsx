@@ -32,7 +32,7 @@ export function EmojiPicker({ cursor }: EmojiPickerProps) {
           </text>
         ))}
       </box>
-      <text style={{ fg: theme.muted, bg }}>⏎ react · Esc back</text>
+      <text style={{ fg: theme.muted, bg }}>⏎ react · / any emoji · Esc back</text>
     </box>
   )
 }

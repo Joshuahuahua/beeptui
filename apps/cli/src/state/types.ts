@@ -39,6 +39,8 @@ export type Overlay =
   | 'conversationActions'
   /** The limited emoji picker reached from the action menu's React option. */
   | 'emojiPicker'
+  /** Free emoji search, reached with `/` from the emoji picker. */
+  | 'emojiSearch'
   /** The Settings flyout, opened from the Net rail's Settings entry. */
   | 'settingsMenu'
   /** The theme list, reached from Settings → Theme. */
@@ -157,6 +159,9 @@ export interface AppState {
   actionCursor: number
   /** Cursor into the emoji picker (while that overlay is open). */
   emojiCursor: number
+  /** Query typed into the free emoji search, and the cursor over its results. */
+  emojiQuery: string
+  emojiResultCursor: number
   /** Cursor into the Settings flyout (while that overlay is open). */
   settingsCursor: number
   /** Cursor into the theme list (while that overlay is open). */
@@ -218,6 +223,8 @@ export const initialState: AppState = {
   viewportCols: 0,
   actionCursor: 0,
   emojiCursor: 0,
+  emojiQuery: '',
+  emojiResultCursor: 0,
   settingsCursor: 0,
   themeCursor: 0,
   muteCursor: 0,
@@ -289,6 +296,8 @@ export type AppEvent =
   | { type: 'themePicker/moved'; delta: number; count: number }
   /** Move the emoji-picker cursor. */
   | { type: 'emojiPicker/moved'; delta: number }
+  | { type: 'emojiSearch/queryChanged'; query: string }
+  | { type: 'emojiSearch/moved'; delta: number }
   | { type: 'search/queryChanged'; query: string }
   | { type: 'filter/scopeCycled'; direction: 1 | -1 }
   | { type: 'filter/scopeSelected'; scope: FilterScope }

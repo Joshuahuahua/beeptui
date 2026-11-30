@@ -11,6 +11,7 @@ import {
   type MessageEntity,
   type MessagePage,
 } from '@/state/types.ts'
+import { searchEmoji } from '@/state/emoji-data.ts'
 import { conversationActionsFor, QUICK_REACTIONS, SETTINGS_ITEMS } from '@/state/reactions.ts'
 import { conversationContentWidth, offsetToShowMessage } from '@/state/conversation-scroll.ts'
 import { muteOptionsFor } from '@/state/mute.ts'
@@ -576,6 +577,8 @@ export function reduce(state: AppState, event: AppEvent): AppState {
         searchQuery: '',
         actionCursor: 0,
         emojiCursor: 0,
+        emojiQuery: '',
+        emojiResultCursor: 0,
         settingsCursor: 0,
         themeCursor: 0,
         muteCursor: 0,
@@ -626,6 +629,17 @@ export function reduce(state: AppState, event: AppEvent): AppState {
       const max = QUICK_REACTIONS.length - 1
       const next = Math.min(max, Math.max(0, state.emojiCursor + event.delta))
       return { ...state, emojiCursor: next }
+    }
+
+    case 'emojiSearch/queryChanged':
+      return { ...state, emojiQuery: event.query, emojiResultCursor: 0 }
+
+    case 'emojiSearch/moved': {
+      const max = Math.max(0, searchEmoji(state.emojiQuery).length - 1)
+      return {
+        ...state,
+        emojiResultCursor: Math.min(max, Math.max(0, state.emojiResultCursor + event.delta)),
+      }
     }
 
     case 'search/queryChanged':
