@@ -439,6 +439,20 @@ describe('optimistic send lifecycle', () => {
     expect(items[0]?.id).toBe('server-9')
   })
 
+  test('numeric sort keys of differing length order by value, not lexically', () => {
+    const s = run([
+      {
+        type: 'messages/loaded',
+        chatId: 'c1',
+        page: 'newer',
+        messages: [msg('a', '28311'), msg('b', '7242'), msg('c', '11583')],
+        hasMoreOlder: false,
+        olderCursor: null,
+      } as AppEvent,
+    ])
+    expect((s.messagesByChat.c1?.items ?? []).map((m) => m.id)).toEqual(['b', 'c', 'a'])
+  })
+
   test('a live echo arriving before send/succeeded still reconciles to one', () => {
     const s = run([
       requested,

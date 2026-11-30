@@ -155,6 +155,20 @@ function effectiveKey(message: MessageEntity): string {
   return message.sortKey
 }
 
+/** Order two effective keys. Beeper sort keys are plain integers as strings ("7242" < "28311"),
+ *  so digit-only keys compare by length then lexically; anything else (the pending prefix)
+ *  falls back to a plain string compare. */
+function compareKeys(a: string, b: string): number {
+  const digits = /^\d+$/
+  if (digits.test(a) && digits.test(b)) {
+    const x = a.replace(/^0+(?=\d)/, '')
+    const y = b.replace(/^0+(?=\d)/, '')
+    if (x.length !== y.length) return x.length - y.length
+    return x < y ? -1 : x > y ? 1 : 0
+  }
+  return a < b ? -1 : a > b ? 1 : 0
+}
+
 function capWindow(items: MessageEntity[], page: MessagePage): MessageEntity[] {
   if (items.length <= MAX_MESSAGES_PER_CHAT) return items
   // Keep the messages nearest the direction the user just loaded from.
@@ -219,7 +233,7 @@ function mergeMessages(
     const existing = byId.get(m.id)
     byId.set(m.id, existing ? { ...existing, ...m } : m)
   }
-  const merged = [...byId.values()].sort((a, b) => effectiveKey(a).localeCompare(effectiveKey(b)))
+  const merged = [...byId.values()].sort((a, b) => compareKeys(effectiveKey(a), effectiveKey(b)))
   const items = capWindow(merged, page)
   // Live growth that evicts from the front makes older history real again, even
   // for a window that had been paged back to its start — claiming "start of
