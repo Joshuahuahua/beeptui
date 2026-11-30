@@ -71,6 +71,8 @@ export function openUiStore(options: OpenOptions = {}): UiStore {
 
   const db = new Database(path)
   db.run('PRAGMA journal_mode = WAL')
+  // Another beeptui on the same file holds the write lock briefly; wait instead of throwing.
+  db.run('PRAGMA busy_timeout = 5000')
   runMigrations(db, options.migrations ?? MIGRATIONS)
 
   return {

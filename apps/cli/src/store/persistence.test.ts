@@ -168,3 +168,16 @@ describe('theme persistence', () => {
     ui.close()
   })
 })
+
+describe('persistence failures', () => {
+  test('a failing save is skipped instead of throwing', () => {
+    const ui = openUiStore({ path: ':memory:' })
+    ui.setDraft = () => {
+      throw new Error('database is locked')
+    }
+    const app = createStore()
+    const handle = attachPersistence(ui, app)
+    app.dispatch({ type: 'draft/changed', chatId: 'c1', text: 'hello' })
+    expect(() => handle.flush()).not.toThrow()
+  })
+})

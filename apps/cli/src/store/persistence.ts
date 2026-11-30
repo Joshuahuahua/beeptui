@@ -100,12 +100,22 @@ export function attachPersistence(
     }
   }
 
+  // The store only holds non-authoritative UI state, so a failed save (e.g. a locked database)
+  // is skipped; the next change retries it.
+  function persistSafely(): void {
+    try {
+      persist()
+    } catch {
+      /* skipped, retried on the next change */
+    }
+  }
+
   let timer: ReturnType<typeof setTimeout> | null = null
   function schedule(): void {
     if (timer !== null) clearTimeout(timer)
     timer = setTimeout(() => {
       timer = null
-      persist()
+      persistSafely()
     }, debounceMs)
   }
   function flush(): void {
@@ -113,7 +123,7 @@ export function attachPersistence(
       clearTimeout(timer)
       timer = null
     }
-    persist()
+    persistSafely()
   }
 
   const unsubscribe = app.subscribe(() => {
