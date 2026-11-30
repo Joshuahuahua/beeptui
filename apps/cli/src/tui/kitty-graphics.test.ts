@@ -89,3 +89,24 @@ describe('KittyImages', () => {
     expect(writes.filter((w) => w.includes('a=d'))).toHaveLength(1)
   })
 })
+
+describe('KittyImages wrapping', () => {
+  test('each escape is wrapped and written on its own', () => {
+    const writes: string[] = []
+    const images = new KittyImages({
+      enabled: () => true,
+      metrics: () => null,
+      write: (d) => writes.push(d),
+      wrap: (e) => `<${e}>`,
+    })
+    images.transmit({
+      rgba: crypto.getRandomValues(new Uint8Array(40_000)),
+      width: 100,
+      height: 100,
+      cols: 10,
+      rows: 5,
+    })
+    expect(writes.length).toBeGreaterThan(1)
+    for (const w of writes) expect(w.startsWith('<\x1b_G') && w.endsWith('\x1b\\>')).toBe(true)
+  })
+})

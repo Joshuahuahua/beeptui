@@ -92,22 +92,64 @@ export function describeImagePreview(env: Record<string, string | undefined>): s
   return 'Not detected — attachments render as half-block thumbnails; use o/s to open or save.'
 }
 
+/** What tmux says about the terminal it runs in (only relevant when `$TMUX` is set). */
+export interface TmuxHost {
+  /** `allow-passthrough` is `on` or `all`, so wrapped escapes reach the outer terminal. */
+  passthrough: boolean
+  /** The outer terminal's XTVERSION reply, e.g. "ghostty 1.3.1". Empty when unknown. */
+  terminal: string
+}
+
+/** Pure parse of `show-options -Apv allow-passthrough` and `#{client_termtype}` output. */
+export function parseTmuxHost(passthroughOut: string, termtypeOut: string): TmuxHost {
+  const mode = passthroughOut.trim()
+  return { passthrough: mode === 'on' || mode === 'all', terminal: termtypeOut.trim() }
+}
+
+/** Ask the running tmux about passthrough and the outer terminal; null when it cannot be asked. */
+export function queryTmuxHost(): TmuxHost | null {
+  try {
+    const run = (args: string[]) => {
+      const result = Bun.spawnSync(['tmux', ...args], {
+        stdout: 'pipe',
+        stderr: 'ignore',
+        timeout: 1000,
+      })
+      if (!result.success) throw new Error('tmux failed')
+      return result.stdout.toString()
+    }
+    return parseTmuxHost(
+      run(['show-options', '-Apv', 'allow-passthrough']),
+      run(['display-message', '-p', '#{client_termtype}'])
+    )
+  } catch {
+    return null
+  }
+}
+
+/** Wrap an escape sequence so tmux forwards it to the outer terminal (ESC is doubled). */
+export function wrapForTmux(data: string): string {
+  return `\x1bPtmux;${data.replaceAll('\x1b', '\x1b\x1b')}\x1b\\`
+}
+
 /**
  * Whether inline images should be sent as real pixels (kitty placeholders).
  * `BEEPTUI_IMAGES=cells` forces the half-block fallback, `BEEPTUI_IMAGES=kitty` skips detection.
- * Inside a multiplexer the sequences are not passed through, so it stays on cells there.
+ * Inside tmux it needs `allow-passthrough` and an outer terminal known to speak kitty graphics.
+ * GNU screen has no passthrough, so it stays on cells there.
  */
 export function shouldUseKittyImages(
   env: Record<string, string | undefined>,
-  caps: { kitty_graphics: boolean; multiplexer: string } | null
+  caps: { kitty_graphics: boolean } | null,
+  tmux: TmuxHost | null = null
 ): boolean {
   const setting = env.BEEPTUI_IMAGES
   if (setting === 'cells') return false
-  const multiplexed =
-    (caps !== null && caps.multiplexer !== 'none') ||
-    env.TMUX !== undefined ||
-    env.STY !== undefined
-  if (multiplexed) return false
+  if (env.STY !== undefined) return false
+  if (env.TMUX !== undefined) {
+    if (tmux === null || !tmux.passthrough) return false
+    return setting === 'kitty' || /ghostty|kitty|wezterm/i.test(tmux.terminal)
+  }
   if (setting === 'kitty') return true
   // The terminal's own reply arrives asynchronously after launch, so a kitty-family
   // TERM/TERM_PROGRAM counts too; that way the very first images already use pixels.

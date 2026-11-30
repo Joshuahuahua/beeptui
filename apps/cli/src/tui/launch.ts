@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 import { createCliRenderer, type CliRenderer } from '@opentui/core'
 import { ImagePreviewCache } from '@/tui/image-preview-cache.ts'
 import { KittyImages } from '@/tui/kitty-images.ts'
-import { shouldUseKittyImages } from '@/tui/media-preview.ts'
+import { queryTmuxHost, shouldUseKittyImages, wrapForTmux } from '@/tui/media-preview.ts'
 import { createRoot } from '@opentui/react'
 import { createElement } from 'react'
 import { BeeperAdapter, resolveActiveToken, resolveConfig } from '@/beeper/index.ts'
@@ -125,9 +125,12 @@ export async function launch(
   // Inline image thumbnails: downloads ride the same adapter as o/s.
   // On a capable terminal (kitty, Ghostty, WezTerm) they are sent as real pixels instead.
   let rendererRef: CliRenderer | null = null
+  // Inside tmux, ask it once whether passthrough is on and what terminal is outside.
+  const tmuxHost = process.env.TMUX !== undefined ? queryTmuxHost() : null
   const kitty = new KittyImages({
     enabled: () =>
-      rendererRef !== null && shouldUseKittyImages(process.env, rendererRef.capabilities),
+      rendererRef !== null && shouldUseKittyImages(process.env, rendererRef.capabilities, tmuxHost),
+    ...(process.env.TMUX !== undefined ? { wrap: wrapForTmux } : {}),
     metrics: () => {
       const r = rendererRef
       if (r === null || r.resolution === null) return null

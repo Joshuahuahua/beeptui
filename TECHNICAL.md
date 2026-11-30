@@ -356,13 +356,16 @@ Per-network accent colors come from `theme.networkColors`.
 drawn by `ImageSlice` as supersampled half-blocks scissored to the image rect
 (`drawSuperSampleBuffer` is unbounded horizontally, so always push a scissor).
 Loading shows a pending placeholder; failures, WebP/HEIC, oversize keep the text placeholder.
-On a terminal that reports `kitty_graphics` (Ghostty, kitty; not inside tmux/screen), the cache
+On a terminal that reports `kitty_graphics` (Ghostty, kitty), the cache
 instead scales to the block's real pixel size and `KittyImages` (`kitty-images.ts`) transmits it
 once as a kitty _virtual placement_ through `renderer.writeOut`.
 `ImageSlice` then draws Unicode placeholder cells (`kitty-graphics.ts`: U+10EEEE + row/column
 diacritics, fg colour = image id), so the image is still cell content.
 Evicting a cache entry deletes its terminal image.
-`shouldUseKittyImages` (`media-preview.ts`) decides; `BEEPTUI_IMAGES=cells|kitty` overrides.
+`shouldUseKittyImages` (`media-preview.ts`) decides.
+Inside tmux it needs `allow-passthrough on` and a kitty-family outer terminal (asked once via
+`queryTmuxHost`), and each escape is wrapped in a tmux DCS envelope (`wrapForTmux`).
+GNU screen stays on cells. `BEEPTUI_IMAGES=cells|kitty` overrides.
 Everything else keeps half-blocks (`docs/DECISIONS.md` 2026-08-07, 2026-12-01).
 Opening attachments copies extension-less blobs to a typed temp name first.
 

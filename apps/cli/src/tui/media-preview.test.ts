@@ -2,7 +2,9 @@ import { describe, expect, test } from 'bun:test'
 import {
   buildImageSequence,
   describeImagePreview,
+  parseTmuxHost,
   shouldUseKittyImages,
+  wrapForTmux,
   detectImageProtocol,
   isImageAttachment,
 } from '@/tui/media-preview.ts'
@@ -82,7 +84,7 @@ describe('buildImageSequence', () => {
 })
 
 describe('shouldUseKittyImages', () => {
-  const caps = { kitty_graphics: true, multiplexer: 'none' }
+  const caps = { kitty_graphics: true }
   test('follows the terminal capability', () => {
     expect(shouldUseKittyImages({}, caps)).toBe(true)
     expect(shouldUseKittyImages({}, { ...caps, kitty_graphics: false })).toBe(false)
@@ -94,9 +96,25 @@ describe('shouldUseKittyImages', () => {
     expect(shouldUseKittyImages({ BEEPTUI_IMAGES: 'cells' }, caps)).toBe(false)
     expect(shouldUseKittyImages({ BEEPTUI_IMAGES: 'kitty' }, null)).toBe(true)
   })
-  test('stays on cells inside a multiplexer', () => {
-    expect(shouldUseKittyImages({}, { ...caps, multiplexer: 'tmux' })).toBe(false)
-    expect(shouldUseKittyImages({ TMUX: '/tmp/x', BEEPTUI_IMAGES: 'kitty' }, null)).toBe(false)
+  test('stays on cells in GNU screen', () => {
+    expect(shouldUseKittyImages({ STY: '1', BEEPTUI_IMAGES: 'kitty' }, caps)).toBe(false)
+  })
+  test('in tmux it needs passthrough and a kitty-family outer terminal', () => {
+    const env = { TMUX: '/tmp/x' }
+    const host = parseTmuxHost('on\n', 'ghostty 1.3.1\n')
+    expect(shouldUseKittyImages(env, caps, host)).toBe(true)
+    expect(shouldUseKittyImages(env, caps, null)).toBe(false)
+    expect(shouldUseKittyImages(env, caps, parseTmuxHost('off', 'ghostty 1.3.1'))).toBe(false)
+    expect(shouldUseKittyImages(env, caps, parseTmuxHost('on', 'xterm 400'))).toBe(false)
+    expect(
+      shouldUseKittyImages({ ...env, BEEPTUI_IMAGES: 'kitty' }, caps, parseTmuxHost('all', ''))
+    ).toBe(true)
+    expect(
+      shouldUseKittyImages({ ...env, BEEPTUI_IMAGES: 'kitty' }, caps, parseTmuxHost('off', ''))
+    ).toBe(false)
+  })
+  test('wrapForTmux doubles every ESC inside the envelope', () => {
+    expect(wrapForTmux('\x1b_Ga=d\x1b\\')).toBe('\x1bPtmux;\x1b\x1b_Ga=d\x1b\x1b\\\x1b\\')
   })
 })
 

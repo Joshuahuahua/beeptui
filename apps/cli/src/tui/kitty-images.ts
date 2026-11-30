@@ -18,6 +18,8 @@ export interface KittyImagesOptions {
   metrics(): { pixelWidth: number; pixelHeight: number; cols: number; rows: number } | null
   /** Write raw bytes to the terminal in order with the renderer's own output. */
   write(data: string): void
+  /** Rewrite each escape before writing, e.g. to wrap it for tmux passthrough. */
+  wrap?(escape: string): string
 }
 
 /**
@@ -68,12 +70,21 @@ export class KittyImages {
     const id = this.#nextId
     this.#nextId += 1
     this.#live.add(id)
-    this.#opts.write(buildTransmit({ id, ...image }, (raw) => deflateSync(raw)))
+    this.#send(buildTransmit({ id, ...image }, (raw) => deflateSync(raw)))
     return id
   }
 
   release(id: number): void {
     if (!this.#live.delete(id)) return
-    this.#opts.write(buildDelete(id))
+    this.#send(buildDelete(id))
+  }
+
+  /** Write escapes one at a time, so each wrapped envelope stays small. */
+  #send(data: string): void {
+    const wrap = this.#opts.wrap
+    if (wrap === undefined) return this.#opts.write(data)
+    for (const escape of data.split('\x1b\\')) {
+      if (escape !== '') this.#opts.write(wrap(`${escape}\x1b\\`))
+    }
   }
 }
