@@ -1,11 +1,13 @@
 import type { AttachmentSummary } from '@/beeper/types.ts'
 import type { MessageEntity } from '@/state/types.ts'
 
-/** Extract `HH:MM` from an ISO timestamp; empty string if unparseable, so a
- *  missing/odd timestamp never renders `undefined` or `NaN`. */
+/** `HH:MM` in the user's local timezone from an ISO timestamp; empty string if
+ *  unparseable, so a missing/odd timestamp never renders `undefined` or `NaN`. */
 export function formatTime(timestamp: string): string {
-  const match = /T(\d{2}:\d{2})/.exec(timestamp)
-  return match?.[1] ?? ''
+  const date = new Date(timestamp)
+  if (Number.isNaN(date.getTime())) return ''
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
 /** Is this attachment an image we could preview inline? Trusts an explicit

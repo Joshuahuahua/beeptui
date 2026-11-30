@@ -30,6 +30,17 @@ describe('formatTime', () => {
     expect(formatTime('2026-07-30T09:05:00.000Z')).toBe('09:05')
     expect(formatTime('not-a-date')).toBe('')
   })
+
+  test('renders in the local timezone, not UTC', () => {
+    const before = process.env.TZ
+    process.env.TZ = 'Australia/Perth' // UTC+8
+    try {
+      expect(formatTime('2026-07-30T09:05:00.000Z')).toBe('17:05')
+    } finally {
+      if (before === undefined) delete process.env.TZ
+      else process.env.TZ = before
+    }
+  })
 })
 
 describe('formatSize', () => {
