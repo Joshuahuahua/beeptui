@@ -398,6 +398,7 @@ export function reduce(state: AppState, event: AppEvent): AppState {
         selectedChatId: event.chatId,
         selectedMessageId: null,
         replyTo: null,
+        editing: null,
         conversationOffset: 0,
         newMessagesBelow: false,
         olderPagePending: null,
@@ -451,6 +452,20 @@ export function reduce(state: AppState, event: AppEvent): AppState {
 
     case 'reply/cancelled':
       return { ...state, replyTo: null }
+
+    case 'edit/started':
+      // Editing and replying are exclusive; the caller moves focus to compose.
+      return { ...state, editing: event.messageId, replyTo: null, selectedMessageId: null }
+
+    case 'edit/cancelled':
+      return { ...state, editing: null }
+
+    case 'message/edited':
+      return withChatMessages({ ...state, editing: null }, event.chatId, (window) =>
+        mapWindowItems(window, (m) =>
+          m.id === event.messageId ? { ...m, text: event.text, isEdited: true } : m
+        )
+      )
 
     case 'focus/changed': {
       // Entering the conversation auto-selects the newest message so arrow keys

@@ -46,6 +46,7 @@ export interface Gateway {
   setArchived(chatId: string, archived: boolean): Promise<void>
   setMuted(chatId: string, muted: boolean): Promise<void>
   addReaction(chatId: string, messageId: string, reactionKey: string): Promise<void>
+  editMessage(chatId: string, messageId: string, text: string): Promise<void>
   downloadAttachment(id: string): Promise<{ localPath: string }>
 }
 
@@ -424,6 +425,27 @@ export async function sendReaction(
   } catch (err) {
     const error = normalizeError(err)
     dispatch({ type: 'notice/shown', message: `Couldn't react — ${error.message}` })
+  }
+}
+
+/** Submit an edit of your own message. Only ever called from an explicit send
+ *  action in edit mode (invariant 5). Success updates the message in place;
+ *  failure keeps the original and says so (invariant 8). */
+export async function submitEdit(
+  gateway: Gateway,
+  dispatch: Dispatch,
+  chatId: string,
+  messageId: string,
+  text: string
+): Promise<void> {
+  try {
+    await gateway.editMessage(chatId, messageId, text)
+    dispatch({ type: 'message/edited', chatId, messageId, text })
+    dispatch({ type: 'notice/shown', message: 'Message edited' })
+  } catch (err) {
+    const error = normalizeError(err)
+    dispatch({ type: 'edit/cancelled' })
+    dispatch({ type: 'notice/shown', message: `Couldn't edit - ${error.message}` })
   }
 }
 

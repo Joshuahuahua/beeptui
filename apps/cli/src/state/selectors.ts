@@ -196,6 +196,26 @@ export function selectSelectedMessage(state: AppState): MessageEntity | null {
   return items.find((m) => m.id === state.selectedMessageId) ?? null
 }
 
+/** The own message being edited, or null. */
+export function selectEditTarget(state: AppState): MessageEntity | null {
+  const id = state.selectedChatId
+  if (id === null || state.editing === null) return null
+  return (state.messagesByChat[id]?.items ?? []).find((m) => m.id === state.editing) ?? null
+}
+
+/** Whether a message can be edited from here: your own, text-only (Beeper
+ *  cannot edit messages with attachments), and already sent. */
+export function isEditable(message: MessageEntity | null): message is MessageEntity {
+  return (
+    message !== null &&
+    message.isSender === true &&
+    message.status !== 'pending' &&
+    message.status !== 'failed' &&
+    (message.attachments?.length ?? 0) === 0 &&
+    (message.text ?? '').trim().length > 0
+  )
+}
+
 export interface ReplyContext {
   messageId: string
   sender: string

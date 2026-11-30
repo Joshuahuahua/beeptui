@@ -821,6 +821,18 @@ describe('message selection + reply', () => {
     expect(reduce(s, { type: 'reply/cancelled' }).replyTo).toBeNull()
   })
 
+  test('edit/started records the target; message/edited updates text and clears it', () => {
+    const s = reduce(seeded(), { type: 'edit/started', messageId: 'm2' })
+    expect(s.editing).toBe('m2')
+    const done = reduce(s, { type: 'message/edited', chatId: 'c1', messageId: 'm2', text: 'fixed' })
+    const m = done.messagesByChat['c1']?.items.find((x) => x.id === 'm2')
+    expect(m?.text).toBe('fixed')
+    expect(m?.isEdited).toBe(true)
+    expect(done.editing).toBeNull()
+    expect(reduce(s, { type: 'edit/cancelled' }).editing).toBeNull()
+    expect(reduce(s, { type: 'chat/selected', chatId: 'other' }).editing).toBeNull()
+  })
+
   test('selecting another chat clears selection + reply', () => {
     const s = run(
       [{ type: 'messageSelection/started' }, { type: 'reply/started', messageId: 'm3' }],

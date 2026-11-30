@@ -140,6 +140,8 @@ export interface AppState {
    *  When set, the compose box shows the quoted reply context. Cleared on chat
    *  change, on send, and on cancel. */
   replyTo: string | null
+  /** Id of your own message being edited (its text is loaded into compose), or null. */
+  editing: string | null
   /** Which pane the keyboard drives. */
   focus: FocusTarget
   /** Rows the active conversation is scrolled up from the newest message. */
@@ -209,6 +211,7 @@ export const initialState: AppState = {
   selectedChatId: null,
   selectedMessageId: null,
   replyTo: null,
+  editing: null,
   focus: 'inbox',
   conversationOffset: 0,
   viewportRows: 0,
@@ -263,6 +266,9 @@ export type AppEvent =
   | { type: 'messageSelection/cleared' }
   | { type: 'reply/started'; messageId: string }
   | { type: 'reply/cancelled' }
+  | { type: 'edit/started'; messageId: string }
+  | { type: 'edit/cancelled' }
+  | { type: 'message/edited'; chatId: string; messageId: string; text: string }
   | { type: 'focus/changed'; focus: FocusTarget }
   | { type: 'overlay/opened'; overlay: Exclude<Overlay, 'none'> }
   | { type: 'overlay/closed' }

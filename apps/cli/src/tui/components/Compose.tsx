@@ -18,6 +18,10 @@ export interface ComposeProps {
   onEdit: (text: string) => void
   onSend: (text: string) => void
   onBlur: () => void
+  /** True while editing one of your own messages (the draft is that message's text). */
+  editing?: boolean
+  /** Abandon an in-progress edit (called when blurring while editing). */
+  onCancelEdit?: () => void
   /** Cancel an in-progress reply (called when blurring while replying). */
   onCancelReply?: () => void
 }
@@ -47,6 +51,8 @@ export function Compose({
   onSend,
   onBlur,
   onCancelReply,
+  editing = false,
+  onCancelEdit,
 }: ComposeProps) {
   const theme = useTheme()
   const [editor, setEditor] = useState<EditorState>(() => ({ text: draft, cursor: draft.length }))
@@ -101,6 +107,7 @@ export function Compose({
         // Leaving compose abandons an in-progress reply so the quoted context
         // can't linger on the next message.
         if (replyContext) onCancelReply?.()
+        if (editing) onCancelEdit?.()
         onBlur()
         break
       case 'none':
@@ -118,13 +125,17 @@ export function Compose({
       // The title carries the mode: a reply in progress is a different thing
       // from a fresh message, and the quoted line alone was easy to miss.
       title={
-        replyContext
+        editing
           ? focused
-            ? 'Replying in thread ●'
-            : 'Replying in thread'
-          : focused
-            ? 'Compose ●'
-            : 'Compose'
+            ? 'Editing message ●'
+            : 'Editing message'
+          : replyContext
+            ? focused
+              ? 'Replying in thread ●'
+              : 'Replying in thread'
+            : focused
+              ? 'Compose ●'
+              : 'Compose'
       }
       border
       borderColor={focused ? theme.borderFocused : theme.border}
@@ -136,13 +147,18 @@ export function Compose({
         paddingRight: 1,
       }}
     >
+      {editing ? (
+        <text style={{ fg: theme.accent }}>
+          {'✎ Editing your message  (⏎ to save, Esc to cancel)'}
+        </text>
+      ) : null}
       {replyContext ? (
         <text style={{ fg: theme.accent }}>
           {`↩ Replying to ${replyContext.sender}: ${replyContext.snippet}  (Esc to cancel)`}
         </text>
       ) : null}
       {showPlaceholder ? (
-        <text style={{ fg: theme.muted }}>Press Tab to write a message…</text>
+        <text style={{ fg: theme.muted }}>Press i to write a message…</text>
       ) : (
         lines.map((line, index) => <text key={index}>{line.length > 0 ? line : ' '}</text>)
       )}

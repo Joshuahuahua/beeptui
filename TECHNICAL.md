@@ -156,7 +156,7 @@ onRetry/onSearchMessages/onArchiveChat/onOpenAttachment/onSaveAttachment/onReact
 
 `runtime.ts` is the testable seam: `Gateway` is an interface, tests pass a fake.
 Functions: `bootstrap`, `refreshChats`, `openChat`, `submitSend` (optimistic `send/requested`
-then `send/succeeded|failed`), `retrySend`, `runMessageSearch`, `archiveChat`, `sendReaction`,
+then `send/succeeded|failed`), `retrySend`, `runMessageSearch`, `archiveChat`, `sendReaction`, `submitEdit`,
 `openAttachment`, `saveAttachment`, `loadOlderMessages`, `applyWatchEvent`,
 `resyncAfterReconnect`, `watchStatusToConnection`.
 
@@ -168,7 +168,7 @@ then `send/succeeded|failed`), `retrySend`, `runMessageSearch`, `archiveChat`, `
   `messagesByChat: Record<string, ChatMessages>` (capped at `MAX_MESSAGES_PER_CHAT = 200`),
   `server`, `error`, `notice`, `drafts`.
 - Navigation: `focus` (`'rail'|'inbox'|'conversation'|'compose'`), `overlay` (`Overlay`),
-  `selectedChatId`, `selectedMessageId`, `replyTo`, `railCursor`, `filter`
+  `selectedChatId`, `selectedMessageId`, `replyTo`, `editing`, `railCursor`, `filter`
   (`{ scope, archived, unreadOnly }`), `searchQuery`, `messageSearch`.
 - Viewport: `conversationOffset` (rows scrolled up), `viewportRows`, `viewportCols`
   (measured by the App, sent via `viewport/measured`), `newMessagesBelow`, `olderPagePending`.
@@ -183,7 +183,7 @@ Pending (optimistic) messages sort after server ones via `PENDING_SORT_PREFIX` (
 
 `AppEvent` is a discriminated union on `type`, named `noun/pastTenseOrIntent`, for example
 `chats/loaded`, `message/received`, `messages/replaced`, `chat/selected`,
-`messageSelection/moved`, `reply/started`, `focus/changed`, `overlay/opened`,
+`messageSelection/moved`, `reply/started`, `edit/started`, `message/edited`, `focus/changed`, `overlay/opened`,
 `viewport/measured`, `actionMenu/moved`, `themePicker/moved`, `filter/scopeCycled`,
 `rail/cursorMoved`, `density/toggled`, `theme/selected`, `messageSearch/*`, `notice/shown`,
 `draft/changed`, `send/requested|succeeded|failed|retried`, `error/raised`.

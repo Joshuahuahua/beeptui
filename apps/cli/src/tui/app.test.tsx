@@ -344,11 +344,11 @@ describe('App shell', () => {
   })
 
   describe('compose', () => {
-    test('Tab focuses compose; typing edits the draft; letters do not run commands', async () => {
+    test('i focuses compose; typing edits the draft; letters do not run commands', async () => {
       const store = openChatStore()
       const { renderOnce, mockInput } = await renderApp(store)
       await renderOnce()
-      await mockInput.pressKey('TAB')
+      await mockInput.pressKey('i')
       expect(store.getState().focus).toBe('compose')
       await mockInput.pressKeys(['h', 'i'])
       expect(store.getState().drafts.c1).toBe('hi')
@@ -362,7 +362,7 @@ describe('App shell', () => {
       let quit = 0
       const { renderOnce, mockInput } = await renderApp(store, { onQuit: () => quit++ })
       await renderOnce()
-      await mockInput.pressKey('TAB')
+      await mockInput.pressKey('i')
       await mockInput.pressKeys(['h', 'i'])
       await mockInput.pressKey('c', { ctrl: true })
       expect(store.getState().drafts.c1 ?? '').toBe('')
@@ -381,7 +381,7 @@ describe('App shell', () => {
       expect(captureCharFrame()).toContain('q quit')
       // Compose captures every key for text entry — those shortcuts no longer
       // fire, so they're hidden and the compose keys are shown instead.
-      await mockInput.pressKey('TAB')
+      await mockInput.pressKey('i')
       await renderOnce()
       const frame = captureCharFrame()
       expect(frame).toContain('send · Esc back')
@@ -396,7 +396,7 @@ describe('App shell', () => {
         onSend: (id, text) => sent.push([id, text]),
       })
       await renderOnce()
-      await mockInput.pressKey('TAB')
+      await mockInput.pressKey('i')
       await mockInput.pressKey('RETURN')
       expect(sent).toEqual([['c1', 'ship it']])
     })
@@ -406,7 +406,7 @@ describe('App shell', () => {
       const sent: string[] = []
       const { renderOnce, mockInput } = await renderApp(store, { onSend: (_id, t) => sent.push(t) })
       await renderOnce()
-      await mockInput.pressKey('TAB')
+      await mockInput.pressKey('i')
       await mockInput.pressKey('RETURN')
       expect(sent).toEqual([])
     })

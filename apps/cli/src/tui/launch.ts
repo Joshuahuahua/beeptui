@@ -35,6 +35,7 @@ import {
   retrySend,
   runMessageSearch,
   saveAttachment,
+  submitEdit,
   submitSend,
   watchStatusToConnection,
 } from '@/tui/runtime.ts'
@@ -212,6 +213,10 @@ export async function launch(
     void sendReaction(gateway, store.dispatch, store.getState, chatId, messageId, reactionKey)
   }
 
+  const onEditMessage = (chatId: string, messageId: string, text: string) => {
+    void submitEdit(gateway, store.dispatch, chatId, messageId, text)
+  }
+
   createRoot(renderer).render(
     createElement(App, {
       store,
@@ -229,6 +234,7 @@ export async function launch(
       onOpenAttachment,
       onSaveAttachment,
       onReact,
+      onEditMessage,
       keymap,
       themeRegistry,
       ...(theme !== null ? { networkColors: theme.networkColors } : {}),

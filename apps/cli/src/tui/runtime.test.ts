@@ -12,6 +12,7 @@ import {
   runMessageSearch,
   saveAttachment,
   sendReaction,
+  submitEdit,
   submitSend,
   watchStatusToConnection,
   type Gateway,
@@ -94,6 +95,7 @@ function gateway(over: Partial<Gateway> = {}): Gateway {
     setArchived: async () => {},
     setMuted: async () => {},
     addReaction: async () => {},
+    editMessage: async () => {},
     downloadAttachment: async () => ({ localPath: '/cache/beeper/file.png' }),
     ...over,
   }
@@ -643,6 +645,34 @@ describe('sendReaction', () => {
     }
     return { events, dispatch, getState: () => state }
   }
+
+  test('submitEdit edits via the gateway and reports honestly on failure', async () => {
+    const h = harness([c({ id: 'c1' })])
+    const calls: string[] = []
+    await submitEdit(
+      gateway({ editMessage: async (_c, m, t) => void calls.push(`${m}:${t}`) }),
+      h.dispatch,
+      'c1',
+      'm1',
+      'new'
+    )
+    expect(calls).toEqual(['m1:new'])
+    expect(h.events.some((e) => e.type === 'message/edited')).toBe(true)
+    const f = harness([c({ id: 'c1' })])
+    await submitEdit(
+      gateway({
+        editMessage: async () => {
+          throw new Error('nope')
+        },
+      }),
+      f.dispatch,
+      'c1',
+      'm1',
+      'new'
+    )
+    expect(f.events.some((e) => e.type === 'message/edited')).toBe(false)
+    expect(f.getState().notice).toContain("Couldn't edit")
+  })
 
   test('adds the reaction and shows a success notice', async () => {
     const h = harness([c({ id: 'c1', canReact: true })])

@@ -23,7 +23,7 @@ describe('Compose', () => {
       height: 6,
     })
     await renderOnce()
-    expect(captureCharFrame()).toContain('Press Tab to write')
+    expect(captureCharFrame()).toContain('Press i to write')
   })
 
   test('renders the draft text', async () => {

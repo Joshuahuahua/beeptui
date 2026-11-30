@@ -91,7 +91,7 @@ beeptui
 ```
 
 Keys once you're in: `?` help overlay · `/` fuzzy-filter the inbox · `S` message search · `[` / `]`
-cycle the network rail · `a` archived · `U` unread-only · `m` mute the selected chat · `q` quit.
+cycle the network rail · `a` archived (inbox) · `U` unread-only · `m` mute the selected chat · `q` quit.
 
 All commands: `beeptui` (TUI), `beeptui status`, `beeptui doctor` (add `--json` for
 machine-readable output), and — for a remote endpoint — `beeptui login` / `beeptui logout`

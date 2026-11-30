@@ -92,8 +92,8 @@ export const KEYMAP: readonly Binding[] = [
     context: 'conversation',
   },
   {
-    keys: ['tab', 'i'],
-    display: 'Tab / i',
+    keys: ['i'],
+    display: 'i',
     command: 'compose',
     description: 'Compose a message',
     context: 'conversation',
@@ -131,7 +131,7 @@ export const KEYMAP: readonly Binding[] = [
     display: 'a',
     command: 'toggle-archived',
     description: 'Toggle archived view',
-    context: 'global',
+    context: 'inbox',
   },
   {
     keys: ['shift+u'],
@@ -190,15 +190,17 @@ export const RAIL_HELP: ReadonlyArray<{ display: string; description: string }> 
 ]
 
 /** Message-cursor keys (the conversation always has a cursor; ↑/↓ move it).
- *  r/o/s are raw-matched in the app so they don't shadow the global `r`/`s`;
+ *  a/r/o/s are raw-matched in the app so they don't shadow the global `r`/`s`;
  *  listed here for the help overlay. */
 export const MESSAGE_SELECT_HELP: ReadonlyArray<{ display: string; description: string }> = [
-  { display: 'j / k · ↓ / ↑', description: 'Move the message cursor newer / older' },
-  { display: '⏎', description: 'Open the action menu (React…) on the cursor' },
-  { display: 'r', description: 'Reply to the selected message' },
+  { display: 'j / k · ↓ / ↑', description: 'Move message cursor (menus too)' },
+  { display: '⏎', description: 'Open the action menu' },
+  { display: 'a', description: 'Reply to the selected message' },
+  { display: 'r', description: 'React to the selected message' },
+  { display: 'e', description: 'Edit your own message' },
   { display: 'o', description: 'Open its attachment' },
   { display: 's', description: 'Save its attachment to Downloads' },
-  { display: '← / → · ⏎', description: 'In the emoji picker: move · react' },
+  { display: 'h / l · ← / →', description: 'In the emoji picker: move' },
 ]
 
 const CONTEXT_TITLES: Record<KeyContext, string> = {

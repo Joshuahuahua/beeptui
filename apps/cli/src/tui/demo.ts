@@ -451,6 +451,7 @@ export function createDemoGateway(): Gateway {
     setArchived: async () => {},
     setMuted: async () => {},
     addReaction: async () => {},
+    editMessage: async () => {},
     downloadAttachment: async (id) => {
       // Serve a synthetic PNG so `--demo` exercises the real inline-image
       // pipeline (download → decode → scale → paint) with invented pixels.

@@ -247,6 +247,14 @@ export class BeeperAdapter {
     })
   }
 
+  /** Edit the text of an existing message (own, text-only). Beeper owns the final
+   *  say; a rejection surfaces as a normalized error. */
+  async editMessage(chatID: string, messageID: string, text: string): Promise<void> {
+    return this.#guard(async () => {
+      await this.#client.messages.update(messageID, { chatID, text })
+    })
+  }
+
   /** Run an SDK call, normalizing any thrown value into a `BeeperError`. */
   async #guard<T>(fn: () => Promise<T>): Promise<T> {
     try {

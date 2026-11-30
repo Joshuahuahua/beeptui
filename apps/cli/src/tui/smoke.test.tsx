@@ -141,6 +141,7 @@ function fakeGateway(): Gateway {
       else archivedIds.delete(id)
     },
     addReaction: async () => {},
+    editMessage: async () => {},
     downloadAttachment: async () => ({ localPath: '/cache/beeper/att.png' }),
   }
 }
@@ -214,7 +215,7 @@ describe('golden-path smoke', () => {
     await h.settle()
     expect(h.captureCharFrame()).toContain('Ship it.')
 
-    await h.mockInput.pressKey('TAB') // focus compose
+    await h.mockInput.pressKey('i') // focus compose
     await h.mockInput.pressKeys(['o', 'n', ' ', 'i', 't'])
     await h.settle()
     await h.mockInput.pressKey('RETURN') // send
@@ -314,7 +315,7 @@ describe('golden-path smoke', () => {
     const h = await harness()
     await h.mockInput.pressKey('RETURN')
     await h.settle()
-    await h.mockInput.pressKey('TAB')
+    await h.mockInput.pressKey('i')
     await h.mockInput.pressKeys(['h', 'i'])
     await h.settle()
     expect(h.store.getState().drafts['c-wa']).toBe('hi')
@@ -413,7 +414,7 @@ describe('golden-path smoke', () => {
 
     await h.mockInput.pressKey('v') // enter selection (newest message)
     await h.settle()
-    await h.mockInput.pressKey('r') // reply → focus compose
+    await h.mockInput.pressKey('a') // reply → focus compose
     await h.settle()
 
     expect(h.store.getState().focus).toBe('compose')
@@ -440,7 +441,7 @@ describe('golden-path smoke', () => {
 
     await h.mockInput.pressKey('v') // select
     await h.settle()
-    await h.mockInput.pressKey('r') // reply attempt
+    await h.mockInput.pressKey('a') // reply attempt
     await h.settle()
 
     expect(h.captureCharFrame()).toContain('Replies not available for Slack via Beeper')

@@ -9,6 +9,8 @@ import {
   selectNetworkRail,
   selectReplyContext,
   selectSelectedMessage,
+  selectEditTarget,
+  isEditable,
 } from '@/state/selectors.ts'
 import { checkCapability } from '@/state/capabilities.ts'
 import { NARROW_WIDTH, conversationCapacity } from '@/state/conversation-scroll.ts'
@@ -27,6 +29,7 @@ import { ThemePicker } from '@/tui/components/ThemePicker.tsx'
 import { StatusBar } from '@/tui/components/StatusBar.tsx'
 import { ConversationView, type ConversationMenu } from '@/tui/components/ConversationView.tsx'
 import type { ImagePreviewCache } from '@/tui/image-preview-cache.ts'
+import { htmlToPlainText } from '@/state/message-html.ts'
 import { IMAGE_TOKEN } from '@/state/types.ts'
 import { Compose } from '@/tui/components/Compose.tsx'
 import { SearchPalette } from '@/tui/components/SearchPalette.tsx'
@@ -68,6 +71,8 @@ export interface AppProps {
   onSaveAttachment: () => void
   /** Add a reaction to a message (explicit user pick, capability-gated). */
   onReact: (chatId: string, messageId: string, reactionKey: string) => void
+  /** Submit an edit of your own message (explicit send in edit mode only). */
+  onEditMessage?: (chatId: string, messageId: string, text: string) => void
   /** Effective keymap (base + user config overrides). Defaults to the base. */
   keymap?: readonly Binding[]
   /** Per-network colour overrides from `config.theme.networkColors`. */
@@ -100,6 +105,7 @@ export function App({
   onOpenAttachment,
   onSaveAttachment,
   onReact,
+  onEditMessage,
   keymap = KEYMAP,
   networkColors,
   themeRegistry = BUILTIN_REGISTRY,
@@ -206,7 +212,7 @@ export function App({
     }
     const currentRows = selectInboxRows(s)
 
-    /** Begin a reply on `messageId`. Shared by `r` and the action menu so the
+    /** Begin a reply on `messageId`. Shared by `a` and the action menu so the
      *  capability gate cannot drift between the two entry points: a network
      *  that reports no reply support gets a named notice, never a dead control
      *  (invariant 8). */
@@ -333,9 +339,9 @@ export function App({
     if (s.overlay === 'conversationActions') {
       if (key.name === 'escape') {
         store.dispatch({ type: 'overlay/closed' })
-      } else if (key.name === 'up') {
+      } else if (key.name === 'up' || key.sequence === 'k') {
         store.dispatch({ type: 'actionMenu/moved', delta: -1 })
-      } else if (key.name === 'down') {
+      } else if (key.name === 'down' || key.sequence === 'j') {
         store.dispatch({ type: 'actionMenu/moved', delta: 1 })
       } else if (key.name === 'return' || key.name === 'enter') {
         const action = conversationActionsFor(selectSelectedMessage(s))[s.actionCursor]
@@ -356,9 +362,9 @@ export function App({
     if (s.overlay === 'emojiPicker') {
       if (key.name === 'escape') {
         store.dispatch({ type: 'overlay/opened', overlay: 'conversationActions' })
-      } else if (key.name === 'left') {
+      } else if (key.name === 'left' || key.sequence === 'h') {
         store.dispatch({ type: 'emojiPicker/moved', delta: -1 })
-      } else if (key.name === 'right') {
+      } else if (key.name === 'right' || key.sequence === 'l') {
         store.dispatch({ type: 'emojiPicker/moved', delta: 1 })
       } else if (key.name === 'return' || key.name === 'enter') {
         const emoji = QUICK_REACTIONS[s.emojiCursor]
@@ -401,11 +407,8 @@ export function App({
       return
     }
 
-    // Archived / unread toggles are app-wide filters, handled before focus.
-    if (command === 'toggle-archived') {
-      store.dispatch({ type: 'filter/archivedToggled' })
-      return
-    }
+    // Unread is an app-wide filter, handled before focus. The archived toggle
+    // is inbox-scoped (see the inbox switch below).
     if (command === 'toggle-unread') {
       store.dispatch({ type: 'filter/unreadToggled' })
       return
@@ -509,6 +512,9 @@ export function App({
         case 'refresh':
           onRefresh()
           break
+        case 'toggle-archived':
+          store.dispatch({ type: 'filter/archivedToggled' })
+          break
         case 'mute-chat':
           if (s.selectedChatId !== null && s.chats[s.selectedChatId] !== undefined) {
             store.dispatch({ type: 'overlay/opened', overlay: 'muteMenu' })
@@ -534,8 +540,25 @@ export function App({
     // selected message; they're raw-matched so `r`/`s` don't run the global
     // refresh/search bindings while a message is selected.
     if (s.selectedMessageId !== null) {
-      if (key.sequence === 'r') {
+      if (key.sequence === 'a') {
         startReply(s.selectedMessageId)
+        return
+      }
+      if (key.sequence === 'r') {
+        store.dispatch({ type: 'overlay/opened', overlay: 'emojiPicker' })
+        return
+      }
+      if (key.sequence === 'e') {
+        const target = selectSelectedMessage(s)
+        if (isEditable(target)) {
+          store.dispatch({ type: 'edit/started', messageId: target.id })
+          store.dispatch({ type: 'focus/changed', focus: 'compose' })
+        } else {
+          store.dispatch({
+            type: 'notice/shown',
+            message: 'Only your own text messages can be edited.',
+          })
+        }
         return
       }
       if (key.sequence === 'o') {
@@ -594,22 +617,36 @@ export function App({
   })
 
   const replyContext = selectReplyContext(state)
+  const editTarget = selectEditTarget(state)
   const composePane = chatOpen ? (
     <Compose
-      key={selectedChatId}
-      draft={selectDraft(state, selectedChatId)}
+      key={`${selectedChatId}:${state.editing ?? ''}`}
+      draft={
+        editTarget !== null
+          ? htmlToPlainText(editTarget.text ?? '')
+          : selectDraft(state, selectedChatId)
+      }
+      editing={editTarget !== null}
       focused={focus === 'compose'}
       hasFailedSend={failedSend !== null}
       replyContext={replyContext}
       hasImage={state.pendingImages[selectedChatId] !== undefined}
       onEdit={(text) => {
+        // Edit mode has its own text; never overwrite the chat's saved draft with it.
+        if (store.getState().editing !== null) return
         store.dispatch({ type: 'draft/changed', chatId: selectedChatId, text })
         // Deleting the [Image] token drops the image, like the placeholder in Teams.
         if (!text.includes(IMAGE_TOKEN)) {
           store.dispatch({ type: 'image/cleared', chatId: selectedChatId })
         }
       }}
-      onSend={(text) =>
+      onSend={(text) => {
+        const editingId = store.getState().editing
+        if (editingId !== null) {
+          onEditMessage?.(selectedChatId, editingId, text)
+          store.dispatch({ type: 'focus/changed', focus: 'conversation' })
+          return
+        }
         onSend(
           selectedChatId,
           store.getState().pendingImages[selectedChatId] !== undefined
@@ -617,7 +654,7 @@ export function App({
             : text,
           store.getState().replyTo ?? undefined
         )
-      }
+      }}
       onPasteImage={async () => {
         const reason = await onPasteImage(selectedChatId)
         if (reason !== null) store.dispatch({ type: 'notice/shown', message: reason })
@@ -625,6 +662,7 @@ export function App({
       }}
       onBlur={() => store.dispatch({ type: 'focus/changed', focus: 'conversation' })}
       onCancelReply={() => store.dispatch({ type: 'reply/cancelled' })}
+      onCancelEdit={() => store.dispatch({ type: 'edit/cancelled' })}
     />
   ) : null
 
