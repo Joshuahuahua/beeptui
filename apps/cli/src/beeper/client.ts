@@ -230,6 +230,14 @@ export class BeeperAdapter {
     })
   }
 
+  /** Mute or unmute a chat. Beeper's mute is a plain boolean; timed mutes are scheduled
+   *  client-side by the runtime. */
+  async setMuted(chatID: string, muted: boolean): Promise<void> {
+    return this.#guard(async () => {
+      await this.#client.chats.update(chatID, { isMuted: muted })
+    })
+  }
+
   /** Add a reaction to a message (only on an explicit user action — invariant 5).
    *  Capability is gated by the caller; Beeper owns the final say and a rejection
    *  surfaces as a normalized error the caller shows honestly (invariant 8). */

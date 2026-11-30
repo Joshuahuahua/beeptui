@@ -268,7 +268,7 @@ Path: `$XDG_STATE_HOME/beeptui/ui.db` (`:memory:` allowed for tests).
 Holds only non-authoritative state: tables `drafts(chat_id, text, updated_at)`,
 `view_state(id=1, last_selected_chat_id, scroll_anchor_message_id, theme_name)`,
 `chat_cache(id, account_id, network, title, type, unread_count, is_archived, is_muted,
-last_activity)`, plus `schema_meta(version)`.
+last_activity)`, `mute_expiry(chat_id, until)`, plus `schema_meta(version)`.
 No message bodies, no tokens.
 Migrations are forward-only in `MIGRATIONS` (`store/schema.ts`): append a function, never edit
 a shipped one.
@@ -528,3 +528,12 @@ Append a function to `MIGRATIONS` in `store/schema.ts` and extend `store/store.t
 - Accumulate unbounded messages; add a conditional chrome row; import `tui/` from `state/`.
 - Edit shipped migrations, or fix the Homebrew tap output instead of `packaging/homebrew.ts`.
 - Remove `output: 'export'` from `apps/www` without recording a deviation.
+
+## Muting
+
+`m` in the chat list opens the mute menu (`state/mute.ts`, `MuteMenu.tsx`): Unmute (when muted),
+5/15/30 minutes, 1/3 hours, Forever.
+Beeper's mute is a boolean (`chats.update({ isMuted })` via `setMuted`), so timed mutes are
+client-side: `muteChat` mutes and records `muteUntil[chatId]` (persisted in `mute_expiry`), and
+`expireMutes` (run after bootstrap and every 30s) unmutes lapsed chats.
+A timed mute therefore only lapses while beeptui is running.

@@ -10,6 +10,7 @@ import { buildThemeRegistry } from '@/tui/theme/resolve.ts'
 import { systemThemeForMode } from '@/tui/theme/theme.ts'
 import { readClipboardImage } from '@/tui/clipboard-image.ts'
 import type { PendingImage } from '@/state/types.ts'
+import type { MuteOption } from '@/state/mute.ts'
 import { createDemoGateway } from '@/tui/demo.ts'
 import { demoScenario, runDemoScenario } from '@/tui/demo-scenarios.ts'
 import type { Gateway } from '@/tui/runtime.ts'
@@ -24,6 +25,8 @@ import {
   bootstrap,
   loadOlderMessages,
   archiveChat,
+  expireMutes,
+  muteChat,
   sendReaction,
   openAttachment,
   openChat,
@@ -196,6 +199,9 @@ export async function launch(
   const onArchiveChat = (chatId: string) => {
     void archiveChat(gateway, store.dispatch, store.getState, chatId)
   }
+  const onMuteChat = (chatId: string, option: MuteOption) => {
+    void muteChat(gateway, store.dispatch, store.getState, chatId, option, Date.now())
+  }
   const onOpenAttachment = () => {
     void openAttachment(gateway, store.dispatch, store.getState, openFile)
   }
@@ -219,6 +225,7 @@ export async function launch(
       onRetry,
       onSearchMessages,
       onArchiveChat,
+      onMuteChat,
       onOpenAttachment,
       onSaveAttachment,
       onReact,
@@ -234,6 +241,10 @@ export async function launch(
   void bootstrap(gateway, store.dispatch).then((loaded) => {
     bootstrapLoaded = loaded
     bootstrapDone = true
+    // Lift any timed mutes that lapsed (e.g. while beeptui was closed), then keep checking.
+    const lift = () => void expireMutes(gateway, store.dispatch, store.getState, Date.now())
+    lift()
+    setInterval(lift, 30_000).unref()
     // Demo mode opens the scenario's chat on first paint so the center pane
     // isn't empty in screenshots, then loops the scripted cycle — events flow
     // through the reducer exactly like watch events. (No watch socket runs in

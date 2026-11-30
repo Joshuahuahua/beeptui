@@ -107,6 +107,7 @@ async function main(): Promise<void> {
       onRetry: noop,
       onSearchMessages: noop,
       onArchiveChat: noop,
+      onMuteChat: noop,
       onOpenAttachment: noop,
       onSaveAttachment: noop,
       onReact: noop,

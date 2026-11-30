@@ -20,6 +20,8 @@ import { searchChats } from '@/tui/fuzzy.ts'
 import type { Store } from '@/state/store.ts'
 import { InboxPane, type NetworkColors } from '@/tui/components/InboxPane.tsx'
 import { NetworkRail } from '@/tui/components/NetworkRail.tsx'
+import { MuteMenu } from '@/tui/components/MuteMenu.tsx'
+import { muteOptionsFor, type MuteOption } from '@/state/mute.ts'
 import { SettingsMenu } from '@/tui/components/SettingsMenu.tsx'
 import { ThemePicker } from '@/tui/components/ThemePicker.tsx'
 import { StatusBar } from '@/tui/components/StatusBar.tsx'
@@ -58,6 +60,8 @@ export interface AppProps {
   onSearchMessages: (query: string, scopeChatId: string | null) => void
   /** Archive / unarchive a chat (capability-gated in the runtime). */
   onArchiveChat: (chatId: string) => void
+  /** Mute (for a duration) or unmute a chat from the mute menu. */
+  onMuteChat: (chatId: string, option: MuteOption) => void
   /** Open the selected message's attachment in the OS viewer. */
   onOpenAttachment: () => void
   /** Save the selected message's attachment to Downloads. */
@@ -92,6 +96,7 @@ export function App({
   onRetry,
   onSearchMessages,
   onArchiveChat,
+  onMuteChat,
   onOpenAttachment,
   onSaveAttachment,
   onReact,
@@ -276,6 +281,22 @@ export function App({
 
     // The conversation action menu (ENTER "dropdown"): ↑/↓ move, ⏎ chooses the
     // action, Esc closes back to the conversation.
+    if (s.overlay === 'muteMenu') {
+      const chat = s.selectedChatId === null ? undefined : s.chats[s.selectedChatId]
+      if (key.name === 'escape') {
+        store.dispatch({ type: 'overlay/closed' })
+      } else if (key.name === 'up' || key.sequence === 'k') {
+        store.dispatch({ type: 'muteMenu/moved', delta: -1 })
+      } else if (key.name === 'down' || key.sequence === 'j') {
+        store.dispatch({ type: 'muteMenu/moved', delta: 1 })
+      } else if (key.name === 'return' || key.name === 'enter') {
+        const option = muteOptionsFor(chat?.isMuted === true)[s.muteCursor]
+        store.dispatch({ type: 'overlay/closed' })
+        if (chat !== undefined && option !== undefined) onMuteChat(chat.id, option)
+      }
+      return
+    }
+
     if (s.overlay === 'settingsMenu') {
       if (key.name === 'escape') {
         store.dispatch({ type: 'overlay/closed' })
@@ -488,6 +509,11 @@ export function App({
         case 'refresh':
           onRefresh()
           break
+        case 'mute-chat':
+          if (s.selectedChatId !== null && s.chats[s.selectedChatId] !== undefined) {
+            store.dispatch({ type: 'overlay/opened', overlay: 'muteMenu' })
+          }
+          break
         case 'archive-chat':
           // Quick-archive the highlighted chat without opening it.
           if (s.selectedChatId !== null) onArchiveChat(s.selectedChatId)
@@ -605,6 +631,13 @@ export function App({
   const settingsFlyout =
     state.overlay === 'settingsMenu' ? (
       <SettingsMenu cursor={state.settingsCursor} />
+    ) : state.overlay === 'muteMenu' ? (
+      <MuteMenu
+        options={muteOptionsFor(
+          state.selectedChatId !== null && state.chats[state.selectedChatId]?.isMuted === true
+        )}
+        cursor={state.muteCursor}
+      />
     ) : state.overlay === 'themePicker' ? (
       <ThemePicker names={themeNames} cursor={state.themeCursor} active={state.themeName} />
     ) : null

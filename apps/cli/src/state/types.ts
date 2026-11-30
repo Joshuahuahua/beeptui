@@ -43,6 +43,8 @@ export type Overlay =
   | 'settingsMenu'
   /** The theme list, reached from Settings → Theme. */
   | 'themePicker'
+  /** The mute-duration menu for the selected chat (`m` in the chat list). */
+  | 'muteMenu'
 
 /** One message-search hit, enriched with the chat context the palette renders. */
 export interface MessageSearchHit {
@@ -157,6 +159,10 @@ export interface AppState {
   settingsCursor: number
   /** Cursor into the theme list (while that overlay is open). */
   themeCursor: number
+  /** Cursor into the mute menu (while that overlay is open). */
+  muteCursor: number
+  /** Chats on a timed mute -> epoch ms when it lapses. Absent = not on a timer. */
+  muteUntil: Record<string, number>
   /** True when messages arrived in the active chat while scrolled up. */
   newMessagesBelow: boolean
   /** Chat id whose older page has been requested and not yet arrived, else null.
@@ -211,6 +217,8 @@ export const initialState: AppState = {
   emojiCursor: 0,
   settingsCursor: 0,
   themeCursor: 0,
+  muteCursor: 0,
+  muteUntil: {},
   newMessagesBelow: false,
   olderPagePending: null,
   overlay: 'none',
@@ -264,6 +272,10 @@ export type AppEvent =
   | { type: 'viewport/measured'; rows: number; cols: number }
   /** Move the action-menu cursor (the ENTER dropdown). */
   | { type: 'actionMenu/moved'; delta: number }
+  /** Move the mute-menu cursor. */
+  | { type: 'muteMenu/moved'; delta: number }
+  /** Record (or, with null, clear) when a chat's timed mute lapses. */
+  | { type: 'mute/expirySet'; chatId: string; until: number | null }
   /** Move the Settings-flyout cursor. */
   | { type: 'settingsMenu/moved'; delta: number }
   /** Move the theme-list cursor. `count` is the registry size — the App owns the

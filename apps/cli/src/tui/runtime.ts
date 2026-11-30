@@ -17,6 +17,7 @@ import type { WatchStatus } from '@/beeper/watch.ts'
 import type { AppEvent, AppState, ConnectionState, PendingImage } from '@/state/types.ts'
 import { selectInboxRows, selectSelectedMessage } from '@/state/selectors.ts'
 import { checkCapability } from '@/state/capabilities.ts'
+import type { MuteOption } from '@/state/mute.ts'
 import { localSearchMessages, toHit } from '@/tui/message-search.ts'
 
 /**
@@ -43,6 +44,7 @@ export interface Gateway {
   getChat(chatId: string): Promise<ChatSummary>
   searchMessages(query: string, options?: MessageSearchOptions): Promise<MessageSearchPage>
   setArchived(chatId: string, archived: boolean): Promise<void>
+  setMuted(chatId: string, muted: boolean): Promise<void>
   addReaction(chatId: string, messageId: string, reactionKey: string): Promise<void>
   downloadAttachment(id: string): Promise<{ localPath: string }>
 }
@@ -316,6 +318,80 @@ export async function archiveChat(
       type: 'notice/shown',
       message: `Couldn't ${archived ? 'archive' : 'unarchive'} — ${error.message}`,
     })
+  }
+}
+
+/**
+ * Mute (for a duration, or forever) or unmute a chat from an explicit pick in the mute
+ * menu. Beeper's mute is a boolean, so a timed mute also records when it lapses in
+ * `muteUntil` and `expireMutes` lifts it. Applied optimistically; a rejection rolls the
+ * chat and its timer back and says why (invariant 8).
+ */
+export async function muteChat(
+  gateway: Gateway,
+  dispatch: Dispatch,
+  getState: () => AppState,
+  chatId: string,
+  option: MuteOption,
+  now: number
+): Promise<void> {
+  const chat = getState().chats[chatId]
+  if (chat === undefined) return
+  const muted = option.id !== 'unmute'
+  const until = muted && option.durationMs !== null ? now + option.durationMs : null
+  const previousUntil = getState().muteUntil[chatId] ?? null
+
+  dispatch({ type: 'chats/upserted', chat: { ...chat, isMuted: muted } })
+  dispatch({ type: 'mute/expirySet', chatId, until })
+  dispatch({
+    type: 'notice/shown',
+    message: !muted
+      ? 'Chat unmuted.'
+      : until === null
+        ? 'Chat muted.'
+        : `Chat muted for ${option.label}.`,
+  })
+
+  try {
+    await gateway.setMuted(chatId, muted)
+  } catch (err) {
+    const current = getState().chats[chatId] ?? chat
+    dispatch({ type: 'chats/upserted', chat: { ...current, isMuted: chat.isMuted } })
+    dispatch({ type: 'mute/expirySet', chatId, until: previousUntil })
+    const error = normalizeError(err)
+    dispatch({
+      type: 'notice/shown',
+      message: `Couldn't ${muted ? 'mute' : 'unmute'} - ${error.message}`,
+    })
+  }
+}
+
+/**
+ * Lift every timed mute whose time has come. A chat that is no longer muted (changed
+ * elsewhere) just has its timer dropped, so we never unmute something the user
+ * re-muted themselves.
+ */
+export async function expireMutes(
+  gateway: Gateway,
+  dispatch: Dispatch,
+  getState: () => AppState,
+  now: number
+): Promise<void> {
+  for (const [chatId, until] of Object.entries(getState().muteUntil)) {
+    if (until > now) continue
+    const chat = getState().chats[chatId]
+    if (chat === undefined || !chat.isMuted) {
+      dispatch({ type: 'mute/expirySet', chatId, until: null })
+      continue
+    }
+    await muteChat(
+      gateway,
+      dispatch,
+      getState,
+      chatId,
+      { id: 'unmute', label: 'Unmute', durationMs: null },
+      now
+    )
   }
 }
 

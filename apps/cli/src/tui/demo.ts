@@ -449,6 +449,7 @@ export function createDemoGateway(): Gateway {
       return { messages, scopeHonored: true, capped: false }
     },
     setArchived: async () => {},
+    setMuted: async () => {},
     addReaction: async () => {},
     downloadAttachment: async (id) => {
       // Serve a synthetic PNG so `--demo` exercises the real inline-image

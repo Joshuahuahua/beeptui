@@ -54,6 +54,10 @@ export function attachPersistence(
     app.dispatch({ type: 'chat/selected', chatId: view.lastSelectedChatId })
   }
 
+  for (const [chatId, until] of Object.entries(ui.getMuteExpiries())) {
+    app.dispatch({ type: 'mute/expirySet', chatId, until })
+  }
+
   // A theme picked in the TUI beats the config's `theme.name`, so restore it. Only a
   // user-driven change is ever written back (see `themeTouched`), so an untouched
   // session keeps following the config.
@@ -74,6 +78,13 @@ export function attachPersistence(
     for (const [chatId, text] of Object.entries(state.drafts)) ui.setDraft(chatId, text)
     for (const chatId of Object.keys(persisted)) {
       if (!(chatId in state.drafts)) ui.setDraft(chatId, '')
+    }
+
+    // Timed-mute expiries: same full-rewrite approach as drafts.
+    const persistedMutes = ui.getMuteExpiries()
+    for (const [chatId, until] of Object.entries(state.muteUntil)) ui.setMuteExpiry(chatId, until)
+    for (const chatId of Object.keys(persistedMutes)) {
+      if (!(chatId in state.muteUntil)) ui.setMuteExpiry(chatId, null)
     }
 
     if (themeTouched) ui.setThemeName(state.themeName)

@@ -15,6 +15,8 @@ import {
   submitSend,
   watchStatusToConnection,
   type Gateway,
+  muteChat,
+  expireMutes,
 } from '@/tui/runtime.ts'
 import { BeeperError } from '@/beeper/errors.ts'
 import type { MessageHistoryPage, MessageSearchPage } from '@/beeper/client.ts'
@@ -90,6 +92,7 @@ function gateway(over: Partial<Gateway> = {}): Gateway {
     getChat: async () => chats[0]!,
     searchMessages: async () => ({ messages: [], scopeHonored: true, capped: false }),
     setArchived: async () => {},
+    setMuted: async () => {},
     addReaction: async () => {},
     downloadAttachment: async () => ({ localPath: '/cache/beeper/file.png' }),
     ...over,
@@ -833,5 +836,95 @@ describe('attachments', () => {
       .map((e) => (e as { message: string }).message)
     expect(notices).toContain('Saved pic.png to Downloads.')
     expect(notices.some((m) => m.includes('/secret/cache'))).toBe(false)
+  })
+})
+
+describe('muteChat / expireMutes', () => {
+  const NOW = 1_000_000
+  function harness(isMuted = false) {
+    let state = reduce(initialState, {
+      type: 'chats/loaded',
+      chats: [{ ...chats[0]!, id: 'c1', isMuted }],
+    })
+    const dispatch = (e: AppEvent): void => {
+      state = reduce(state, e)
+    }
+    return { dispatch, getState: () => state }
+  }
+  const FIVE = { id: '5m', label: '5 minutes', durationMs: 300_000 } as const
+  const UNMUTE = { id: 'unmute', label: 'Unmute', durationMs: null } as const
+
+  test('a timed mute mutes through the adapter and records when it lapses', async () => {
+    const h = harness()
+    const calls: boolean[] = []
+    await muteChat(
+      gateway({ setMuted: async (_id, m) => void calls.push(m) }),
+      h.dispatch,
+      h.getState,
+      'c1',
+      FIVE,
+      NOW
+    )
+    expect(calls).toEqual([true])
+    expect(h.getState().chats.c1?.isMuted).toBe(true)
+    expect(h.getState().muteUntil.c1).toBe(NOW + 300_000)
+  })
+
+  test('forever records no expiry', async () => {
+    const h = harness()
+    await muteChat(
+      gateway(),
+      h.dispatch,
+      h.getState,
+      'c1',
+      { id: 'forever', label: 'Forever', durationMs: null },
+      NOW
+    )
+    expect(h.getState().chats.c1?.isMuted).toBe(true)
+    expect(h.getState().muteUntil.c1).toBeUndefined()
+  })
+
+  test('a rejected mute rolls back the chat and the timer', async () => {
+    const h = harness()
+    await muteChat(
+      gateway({
+        setMuted: async () => {
+          throw new BeeperError('unknown', 'nope')
+        },
+      }),
+      h.dispatch,
+      h.getState,
+      'c1',
+      FIVE,
+      NOW
+    )
+    expect(h.getState().chats.c1?.isMuted).toBe(false)
+    expect(h.getState().muteUntil.c1).toBeUndefined()
+    expect(h.getState().notice).toContain("Couldn't mute")
+  })
+
+  test('expireMutes unmutes lapsed chats only, and drops timers for chats no longer muted', async () => {
+    const h = harness(true)
+    h.dispatch({ type: 'mute/expirySet', chatId: 'c1', until: NOW - 1 })
+    h.dispatch({ type: 'mute/expirySet', chatId: 'gone', until: NOW - 1 })
+    h.dispatch({ type: 'mute/expirySet', chatId: 'later', until: NOW + 5 })
+    const calls: boolean[] = []
+    await expireMutes(
+      gateway({ setMuted: async (_id, m) => void calls.push(m) }),
+      h.dispatch,
+      h.getState,
+      NOW
+    )
+    expect(calls).toEqual([false])
+    expect(h.getState().chats.c1?.isMuted).toBe(false)
+    expect(h.getState().muteUntil).toEqual({ later: NOW + 5 })
+  })
+
+  test('unmute clears the timer', async () => {
+    const h = harness(true)
+    h.dispatch({ type: 'mute/expirySet', chatId: 'c1', until: NOW + 1 })
+    await muteChat(gateway(), h.dispatch, h.getState, 'c1', UNMUTE, NOW)
+    expect(h.getState().chats.c1?.isMuted).toBe(false)
+    expect(h.getState().muteUntil.c1).toBeUndefined()
   })
 })

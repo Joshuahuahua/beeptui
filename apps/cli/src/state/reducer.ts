@@ -13,6 +13,7 @@ import {
 } from '@/state/types.ts'
 import { conversationActionsFor, QUICK_REACTIONS, SETTINGS_ITEMS } from '@/state/reactions.ts'
 import { conversationContentWidth, offsetToShowMessage } from '@/state/conversation-scroll.ts'
+import { muteOptionsFor } from '@/state/mute.ts'
 import { layOutMessages, totalRows, type MessageLayout } from '@/state/message-layout.ts'
 import { matchesFilter, selectSelectedMessage } from '@/state/selectors.ts'
 
@@ -562,6 +563,7 @@ export function reduce(state: AppState, event: AppEvent): AppState {
         emojiCursor: 0,
         settingsCursor: 0,
         themeCursor: 0,
+        muteCursor: 0,
       }
 
     case 'overlay/closed':
@@ -575,6 +577,19 @@ export function reduce(state: AppState, event: AppEvent): AppState {
       const max = conversationActionsFor(selectSelectedMessage(state)).length - 1
       const next = Math.min(max, Math.max(0, state.actionCursor + event.delta))
       return { ...state, actionCursor: next }
+    }
+
+    case 'muteMenu/moved': {
+      const chat = state.selectedChatId === null ? undefined : state.chats[state.selectedChatId]
+      const max = muteOptionsFor(chat?.isMuted === true).length - 1
+      return { ...state, muteCursor: Math.min(max, Math.max(0, state.muteCursor + event.delta)) }
+    }
+
+    case 'mute/expirySet': {
+      const muteUntil = { ...state.muteUntil }
+      if (event.until === null) delete muteUntil[event.chatId]
+      else muteUntil[event.chatId] = event.until
+      return { ...state, muteUntil }
     }
 
     case 'settingsMenu/moved': {

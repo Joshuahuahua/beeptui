@@ -131,7 +131,7 @@ describe('no secrets / schema hygiene (invariant 1)', () => {
       }>
     ).map((r) => r.name)
     db.close()
-    expect(tables).toEqual(['chat_cache', 'drafts', 'schema_meta', 'view_state'])
+    expect(tables).toEqual(['chat_cache', 'drafts', 'mute_expiry', 'schema_meta', 'view_state'])
     expect(tables.some((t) => /message|token|secret|credential/i.test(t))).toBe(false)
   })
 
@@ -147,5 +147,17 @@ describe('no secrets / schema hygiene (invariant 1)', () => {
     expect(bytes).toContain('a normal unsent draft')
     expect(bytes).not.toContain('beeper_sk_')
     expect(bytes).not.toContain('Bearer ')
+  })
+})
+
+describe('mute expiries', () => {
+  test('round-trip, upsert, and delete with null', () => {
+    const ui = openUiStore({ path: ':memory:' })
+    ui.setMuteExpiry('a', 100)
+    ui.setMuteExpiry('b', 200)
+    ui.setMuteExpiry('a', 150)
+    ui.setMuteExpiry('b', null)
+    expect(ui.getMuteExpiries()).toEqual({ a: 150 })
+    ui.close()
   })
 })

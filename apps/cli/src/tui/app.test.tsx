@@ -57,6 +57,7 @@ async function renderApp(store: Store, over: Partial<AppProps> = {}) {
     onRetry: noop,
     onSearchMessages: noop,
     onArchiveChat: noop,
+    onMuteChat: noop,
     onOpenAttachment: noop,
     onSaveAttachment: noop,
     onReact: noop,
@@ -623,6 +624,22 @@ describe('App shell', () => {
     store.dispatch({ type: 'focus/changed', focus: 'inbox' })
     await mockInput.pressKey('l')
     expect(opened.length).toBe(1)
+  })
+
+  test('m in the chat list opens the mute menu; Enter picks the highlighted duration', async () => {
+    const store = seededStore()
+    const picked: string[] = []
+    const { renderOnce, mockInput } = await renderApp(store, {
+      onMuteChat: (_id, option) => picked.push(option.id),
+    })
+    await renderOnce()
+    store.dispatch({ type: 'focus/changed', focus: 'inbox' })
+    await mockInput.pressKey('m')
+    expect(store.getState().overlay).toBe('muteMenu')
+    await mockInput.pressKey('ARROW_DOWN')
+    await mockInput.pressKey('RETURN')
+    expect(picked).toEqual(['15m'])
+    expect(store.getState().overlay).toBe('none')
   })
 
   test('q triggers the quit callback from either pane', async () => {

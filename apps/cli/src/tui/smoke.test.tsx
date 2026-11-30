@@ -135,6 +135,7 @@ function fakeGateway(): Gateway {
       scopeHonored: true,
       capped: false,
     }),
+    setMuted: async () => {},
     setArchived: async (id, archived) => {
       if (archived) archivedIds.add(id)
       else archivedIds.delete(id)
@@ -171,6 +172,7 @@ async function harness(height = 24) {
     onSearchMessages: (query, scopeChatId) =>
       void runMessageSearch(gateway, store.dispatch, store.getState, query, scopeChatId),
     onArchiveChat: (chatId) => void archiveChat(gateway, store.dispatch, store.getState, chatId),
+    onMuteChat: () => {},
     onOpenAttachment: () =>
       void openAttachment(gateway, store.dispatch, store.getState, async (p) => {
         opened.push(p)

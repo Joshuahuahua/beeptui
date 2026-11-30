@@ -29,6 +29,10 @@ export interface UiStore {
   getCachedChats(): ChatSummary[]
   /** Write-through the current chat summaries into the cache. */
   putCachedChats(chats: ChatSummary[]): void
+  /** Chats on a timed mute -> epoch ms when it lapses. */
+  getMuteExpiries(): Record<string, number>
+  /** Upsert a timed-mute expiry; null deletes it. */
+  setMuteExpiry(chatId: string, until: number | null): void
   close(): void
 }
 
@@ -149,6 +153,27 @@ export function openUiStore(options: OpenOptions = {}): UiStore {
         isMuted: row.is_muted === 1,
         ...(row.last_activity !== null ? { lastActivity: row.last_activity } : {}),
       }))
+    },
+
+    getMuteExpiries() {
+      const rows = db.query(`SELECT chat_id, until FROM mute_expiry`).all() as Array<{
+        chat_id: string
+        until: number
+      }>
+      const out: Record<string, number> = {}
+      for (const row of rows) out[row.chat_id] = row.until
+      return out
+    },
+
+    setMuteExpiry(chatId, until) {
+      if (until === null) {
+        db.query(`DELETE FROM mute_expiry WHERE chat_id = ?`).run(chatId)
+        return
+      }
+      db.query(
+        `INSERT INTO mute_expiry (chat_id, until) VALUES (?, ?)
+         ON CONFLICT(chat_id) DO UPDATE SET until = excluded.until`
+      ).run(chatId, until)
     },
 
     putCachedChats(chats) {

@@ -47,6 +47,15 @@ export const MIGRATIONS: Migration[] = [
   (db) => {
     db.run(`ALTER TABLE view_state ADD COLUMN theme_name TEXT`)
   },
+  // v3 - when each timed mute lapses (Beeper only has a boolean mute, so beeptui schedules the unmute).
+  (db) => {
+    db.run(
+      `CREATE TABLE mute_expiry (
+         chat_id TEXT PRIMARY KEY,
+         until   INTEGER NOT NULL
+       )`
+    )
+  },
 ]
 
 /** The schema version the current code expects. */

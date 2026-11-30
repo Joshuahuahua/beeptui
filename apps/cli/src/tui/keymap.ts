@@ -15,6 +15,7 @@ export type Command =
   | 'select-message'
   | 'retry'
   | 'archive-chat'
+  | 'mute-chat'
   | 'search'
   | 'search-messages'
   | 'help'
@@ -74,6 +75,13 @@ export const KEYMAP: readonly Binding[] = [
     display: 'A',
     command: 'archive-chat',
     description: 'Archive / unarchive the selected chat',
+    context: 'inbox',
+  },
+  {
+    keys: ['m'],
+    display: 'm',
+    command: 'mute-chat',
+    description: 'Mute the selected chat (pick a duration)',
     context: 'inbox',
   },
   {
