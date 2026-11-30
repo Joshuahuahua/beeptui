@@ -15,6 +15,7 @@
  */
 
 import { decodeImage } from '@/tui/image-decode.ts'
+import type { KittyImages } from '@/tui/kitty-images.ts'
 import { fitToBlock, scaleRgba } from '@/tui/image-scale.ts'
 import { toLocalPath } from '@/tui/os-open.ts'
 
@@ -23,8 +24,11 @@ export type PreviewEntry =
   | { status: 'failed' }
   | {
       status: 'ready'
-      /** RGBA on the supersample grid: (2·cols) × (2·rows) pixels. */
+      /** RGBA on the supersample grid: (2·cols) × (2·rows) pixels.
+       *  Empty when `kitty` is set, because the terminal holds the pixels instead. */
       rgba: Uint8Array
+      /** Set when the image lives in the terminal (kitty placeholders); this is its id. */
+      kitty?: { id: number }
       /** Cells the image uses inside the block (≤ requested block size). */
       cols: number
       rows: number
@@ -39,6 +43,8 @@ interface PreviewIo {
   concurrency?: number
   /** Max cached entries (scaled thumbnails are ~10s of KB each). */
   capacity?: number
+  /** When present and enabled, images are sent to the terminal as real pixels. */
+  kitty?: KittyImages
   /** Refuse files larger than this many bytes before decoding. */
   maxFileBytes?: number
 }
@@ -48,7 +54,8 @@ const DEFAULT_CAPACITY = 64
 const DEFAULT_MAX_FILE_BYTES = 25 * 1024 * 1024
 
 export class ImagePreviewCache {
-  #io: Required<PreviewIo>
+  #io: Required<Omit<PreviewIo, 'kitty'>>
+  #kitty: KittyImages | null
   /** Keyed by `${attachmentId}@${blockCols}x${blockRows}` — a resize changes
    *  the target grid, so each geometry is its own entry (LRU keeps it sane). */
   #entries = new Map<string, PreviewEntry>()
@@ -58,6 +65,7 @@ export class ImagePreviewCache {
   #version = 0
 
   constructor(io: PreviewIo) {
+    this.#kitty = io.kitty ?? null
     this.#io = {
       download: io.download,
       // The adapter hands back whatever Beeper reports — a plain path in
@@ -96,6 +104,13 @@ export class ImagePreviewCache {
     return this.#version
   }
 
+  /** Drop every entry (freeing terminal images) so they are produced again, e.g. after the
+   *  terminal turns out to support real pixels once its capability reply lands. */
+  invalidate(): void {
+    for (const key of [...this.#entries.keys()]) this.#drop(key)
+    this.#notify()
+  }
+
   /** Re-render hook; returns unsubscribe. */
   subscribe(listener: () => void): () => void {
     this.#listeners.add(listener)
@@ -114,6 +129,29 @@ export class ImagePreviewCache {
       const decoded = decodeImage(bytes)
       if (decoded === null) return { status: 'failed' }
       const fit = fitToBlock(decoded, blockCols, blockRows)
+      const kitty = this.#kitty
+      if (kitty !== null && kitty.enabled && kitty.canShow(fit.cols, fit.rows)) {
+        // Real pixels: scaled to the size the block displays at, then handed to the terminal.
+        const cell = kitty.cellPixels()
+        const width = fit.cols * cell.width
+        const height = fit.rows * cell.height
+        const id = kitty.transmit({
+          rgba: scaleRgba(decoded.rgba, decoded.width, decoded.height, width, height),
+          width,
+          height,
+          cols: fit.cols,
+          rows: fit.rows,
+        })
+        if (id !== null) {
+          return {
+            status: 'ready',
+            rgba: new Uint8Array(0),
+            cols: fit.cols,
+            rows: fit.rows,
+            kitty: { id },
+          }
+        }
+      }
       const rgba = scaleRgba(
         decoded.rgba,
         decoded.width,
@@ -130,13 +168,20 @@ export class ImagePreviewCache {
   }
 
   #store(key: string, entry: PreviewEntry): void {
-    this.#entries.delete(key)
+    this.#drop(key)
     this.#entries.set(key, entry)
     while (this.#entries.size > this.#io.capacity) {
       const oldest = this.#entries.keys().next().value
       if (oldest === undefined) break
-      this.#entries.delete(oldest)
+      this.#drop(oldest)
     }
+  }
+
+  /** Remove an entry, freeing its terminal-side image if it has one. */
+  #drop(key: string): void {
+    const entry = this.#entries.get(key)
+    this.#entries.delete(key)
+    if (entry?.status === 'ready' && entry.kitty !== undefined) this.#kitty?.release(entry.kitty.id)
   }
 
   #enqueue(job: () => Promise<void>): void {

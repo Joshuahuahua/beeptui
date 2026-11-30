@@ -13,7 +13,8 @@ boundary; this is a local client, not a bridge.
 
 **Status: usable daily against a local Beeper Desktop.** Browse your unified inbox, read history,
 receive live updates over WebSocket, and send real messages. Image attachments render inline as
-half-block thumbnails in any terminal (tmux included), with one-key open in the OS viewer. Also
+half-block thumbnails in any terminal (tmux included), or as real pixels on kitty-graphics terminals
+(Ghostty, kitty; set `BEEPTUI_IMAGES=cells` to opt out), with one-key open in the OS viewer. Also
 built: a network rail with archived/unread filters, message search, replies, edits, attachment
 open/save, reactions, read receipts, honest per-network capability messaging, an OAuth 2.0 + PKCE
 flow for remote endpoints with cross-platform token storage, config for keymap/colours/notification

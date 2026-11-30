@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import {
   buildImageSequence,
   describeImagePreview,
+  shouldUseKittyImages,
   detectImageProtocol,
   isImageAttachment,
 } from '@/tui/media-preview.ts'
@@ -11,6 +12,8 @@ describe('detectImageProtocol', () => {
   test('detects kitty via TERM and via KITTY_WINDOW_ID', () => {
     expect(detectImageProtocol({ TERM: 'xterm-kitty' })).toBe('kitty')
     expect(detectImageProtocol({ KITTY_WINDOW_ID: '1' })).toBe('kitty')
+    expect(detectImageProtocol({ TERM: 'xterm-ghostty' })).toBe('kitty')
+    expect(detectImageProtocol({ TERM_PROGRAM: 'ghostty' })).toBe('kitty')
   })
 
   test('detects the iTerm2 protocol for iTerm2, WezTerm, and LC_TERMINAL', () => {
@@ -75,6 +78,25 @@ describe('buildImageSequence', () => {
 
   test('kitty format override is honoured', () => {
     expect(buildImageSequence('kitty', 'QUJD', { kittyFormat: 32 })).toContain('f=32')
+  })
+})
+
+describe('shouldUseKittyImages', () => {
+  const caps = { kitty_graphics: true, multiplexer: 'none' }
+  test('follows the terminal capability', () => {
+    expect(shouldUseKittyImages({}, caps)).toBe(true)
+    expect(shouldUseKittyImages({}, { ...caps, kitty_graphics: false })).toBe(false)
+    expect(shouldUseKittyImages({}, null)).toBe(false)
+    // a kitty-family TERM counts before the terminal's reply arrives
+    expect(shouldUseKittyImages({ TERM: 'xterm-ghostty' }, null)).toBe(true)
+  })
+  test('BEEPTUI_IMAGES overrides detection', () => {
+    expect(shouldUseKittyImages({ BEEPTUI_IMAGES: 'cells' }, caps)).toBe(false)
+    expect(shouldUseKittyImages({ BEEPTUI_IMAGES: 'kitty' }, null)).toBe(true)
+  })
+  test('stays on cells inside a multiplexer', () => {
+    expect(shouldUseKittyImages({}, { ...caps, multiplexer: 'tmux' })).toBe(false)
+    expect(shouldUseKittyImages({ TMUX: '/tmp/x', BEEPTUI_IMAGES: 'kitty' }, null)).toBe(false)
   })
 })
 

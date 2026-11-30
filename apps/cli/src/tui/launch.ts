@@ -1,7 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { createCliRenderer } from '@opentui/core'
+import { createCliRenderer, type CliRenderer } from '@opentui/core'
 import { ImagePreviewCache } from '@/tui/image-preview-cache.ts'
+import { KittyImages } from '@/tui/kitty-images.ts'
+import { shouldUseKittyImages } from '@/tui/media-preview.ts'
 import { createRoot } from '@opentui/react'
 import { createElement } from 'react'
 import { BeeperAdapter, resolveActiveToken, resolveConfig } from '@/beeper/index.ts'
@@ -121,8 +123,28 @@ export async function launch(
   }
 
   // Inline image thumbnails: downloads ride the same adapter as o/s.
+  // On a capable terminal (kitty, Ghostty, WezTerm) they are sent as real pixels instead.
+  let rendererRef: CliRenderer | null = null
+  const kitty = new KittyImages({
+    enabled: () =>
+      rendererRef !== null && shouldUseKittyImages(process.env, rendererRef.capabilities),
+    metrics: () => {
+      const r = rendererRef
+      if (r === null || r.resolution === null) return null
+      return {
+        pixelWidth: r.resolution.width,
+        pixelHeight: r.resolution.height,
+        cols: r.terminalWidth,
+        rows: r.terminalHeight,
+      }
+    },
+    // `writeOut` is the renderer's own ordered output path (it is not in the public typings).
+    write: (data) =>
+      (rendererRef as unknown as { writeOut(d: string): boolean } | null)?.writeOut(data),
+  })
   const previewCache = new ImagePreviewCache({
     download: (id) => gateway.downloadAttachment(id),
+    kitty,
   })
 
   let watch: WatchHandle | null = null
@@ -134,11 +156,22 @@ export async function launch(
     if (cleanedUp) return
     cleanedUp = true
     persistence?.flush() // save the last debounce window before exiting
+    rendererRef = null // no more image writes once the renderer is going away
     statusWriter?.restore() // hand the tmux window name back before exiting
     watch?.close()
     process.exit(0)
   }
   const renderer = await createCliRenderer({ onDestroy: cleanup, exitOnCtrlC: false })
+  rendererRef = renderer
+  // The terminal's capability reply can land after the first thumbnails were made as cells;
+  // when that flips the answer, rebuild them as real pixels.
+  let kittyWas = kitty.enabled
+  renderer.on('capabilities', () => {
+    const now = kitty.enabled
+    if (now === kittyWas) return
+    kittyWas = now
+    previewCache.invalidate()
+  })
   // Resolve the `system` theme against the terminal's light/dark mode (OpenTUI
   // owns the OSC query). Done before the first render so the initial paint is
   // already correct; a timeout/failure keeps the dark fallback. Runtime cycling

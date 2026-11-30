@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { createTestRenderer } from '@opentui/core/testing'
 import { PNG } from 'pngjs'
 import { ImagePreviewCache } from '@/tui/image-preview-cache.ts'
+import { KittyImages } from '@/tui/kitty-images.ts'
 import { ImageSliceRenderable } from '@/tui/components/ImageSlice.tsx'
 
 function solidPng(width: number, height: number, rgb: [number, number, number]): Uint8Array {
@@ -95,6 +96,60 @@ describe('ImageSliceRenderable paint', () => {
     renderer.root.add(slice)
     await renderOnce()
     expect(captureCharFrame().trim()).toBe('')
+    renderer.destroy()
+  })
+})
+
+describe('ImageSliceRenderable kitty placeholders', () => {
+  test('draws one placeholder cell per column, coloured with the image id', async () => {
+    const writes: string[] = []
+    const kitty = new KittyImages({
+      enabled: () => true,
+      metrics: () => null,
+      write: (data) => writes.push(data),
+    })
+    const bytes = solidPng(40, 40, [255, 0, 0])
+    const cache = new ImagePreviewCache({
+      download: async () => ({ localPath: '/synthetic' }),
+      readFile: async () => bytes,
+      kitty,
+    })
+    const settled = new Promise<void>((resolve) => {
+      const unsub = cache.subscribe(() => {
+        unsub()
+        resolve()
+      })
+    })
+    cache.get('a', 20, 4)
+    await settled
+    const entry = cache.get('a', 20, 4)
+    expect(entry.status === 'ready' && entry.kitty?.id).toBe(1)
+    expect(writes).toHaveLength(1)
+
+    const { renderer, renderOnce, captureSpans } = await createTestRenderer({
+      width: 30,
+      height: 3,
+    })
+    renderer.root.add(
+      new ImageSliceRenderable(renderer, {
+        attachmentId: 'a',
+        slice: 1,
+        of: 4,
+        blockCols: 20,
+        cache,
+        width: 30,
+        height: 1,
+        position: 'absolute',
+        left: 2,
+        top: 1,
+      })
+    )
+    await renderOnce()
+    const row = captureSpans().lines[1]!
+    const text = row.spans.map((span) => span.text).join('')
+    expect([...text].filter((ch) => ch === '\u{10EEEE}')).toHaveLength(8)
+    const painted = row.spans.find((span) => span.text.includes('\u{10EEEE}'))!
+    expect(painted.fg.toInts().slice(0, 3)).toEqual([0, 0, 1])
     renderer.destroy()
   })
 })

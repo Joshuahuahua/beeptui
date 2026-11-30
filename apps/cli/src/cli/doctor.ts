@@ -102,12 +102,12 @@ export async function runDoctor(ctx: DoctorContext): Promise<DoctorResult> {
   checks.push(tokenCheck)
 
   // 2b. Inline image preview — a local terminal capability, independent of
-  // connectivity/auth. 'pass' when a protocol is detected, 'skip' otherwise
-  // (attachments still degrade visibly to a text placeholder + open/save).
+  // connectivity/auth. 'pass' when real-pixel images are available, 'skip' otherwise
+  // (attachments still render as half-block thumbnails).
   const previewEnv = ctx.env ?? process.env
   checks.push({
     name: 'Inline image preview',
-    status: detectImageProtocol(previewEnv) !== null ? 'pass' : 'skip',
+    status: detectImageProtocol(previewEnv) === 'kitty' ? 'pass' : 'skip',
     detail: describeImagePreview(previewEnv),
   })
 

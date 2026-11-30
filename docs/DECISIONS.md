@@ -34,6 +34,20 @@ archived as the historical record. No `packages/*` yet (second-use rule): extrac
 (`apps/www/src/data/release.json`) updates in the release-prep commit and the tag gate enforces it,
 because a workflow push to protected `main` would be blocked.
 
+### 2026-12-01 · Kitty Unicode placeholders for inline images on capable terminals
+
+**Decision.** When the terminal reports kitty graphics support (Ghostty, kitty) and we are not inside
+a multiplexer, images are transmitted once as kitty virtual placements and drawn with Unicode
+placeholder cells. Half-block cells remain the fallback everywhere else.
+This is the upgrade path recorded on 2026-08-07.
+
+**Why it avoids the earlier problems.** Placeholders need no cursor positioning, so there is nothing to
+re-detect on scroll or erase. Transmit goes through the renderer's own `writeOut`, so it is ordered with
+frames and does not tear. Layout is unchanged (same image rows). `BEEPTUI_IMAGES=cells` opts out.
+**Not live-validated yet:** needs a smoke test in Ghostty.
+
+---
+
 ### 2026-08-07 · Inline images render as cells (supersampled half-blocks), not terminal graphics protocols
 
 **Decision.** Image attachments render inline as _cell content_: decoded RGBA blitted through

@@ -1,7 +1,8 @@
 import { ptr } from 'bun:ffi'
-import { Renderable, type RenderableOptions, type RenderContext } from '@opentui/core'
+import { RGBA, Renderable, type RenderableOptions, type RenderContext } from '@opentui/core'
 import type { OptimizedBuffer } from '@opentui/core'
 import { extend } from '@opentui/react'
+import { imageIdColor, placeholderRow } from '@/tui/kitty-graphics.ts'
 import type { ImagePreviewCache } from '@/tui/image-preview-cache.ts'
 
 /**
@@ -51,6 +52,13 @@ export class ImageSliceRenderable extends Renderable {
     if (this.cache === null || this.attachmentId === '' || this.blockCols <= 0) return
     const entry = this.cache.get(this.attachmentId, this.blockCols, this.of)
     if (entry.status !== 'ready' || this.slice >= entry.rows) return
+    if (entry.kitty !== undefined) {
+      // Terminal-held pixels: the row is placeholder cells whose colour names the image.
+      const { r, g, b } = imageIdColor(entry.kitty.id)
+      const cols = Math.min(entry.cols, this.width)
+      buffer.drawText(placeholderRow(this.slice, cols), this.x, this.y, RGBA.fromInts(r, g, b, 255))
+      return
+    }
     // The thumbnail is (2·cols)×(2·rows) px, row stride 2·cols·4 bytes; this
     // row's band is 2 pixel rows starting at slice·2. The native draw has no
     // horizontal bound of its own — it samples 2×2 px per cell out to the

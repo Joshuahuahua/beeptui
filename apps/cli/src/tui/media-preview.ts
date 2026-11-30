@@ -4,23 +4,27 @@
  * (also spoken by WezTerm). Everything here is pure — detection from the
  * environment and escape-sequence construction — so it's fully unit-testable.
  *
- * NB: emitting these sequences *inside* the running OpenTUI screen requires
- * coordinating with the native renderer (which owns the framebuffer); that
- * integration is deliberately not wired here (see docs/PERF.md and
- * docs/DECISIONS.md 2026-08-07). Until it is, attachments
- * degrade visibly to the existing text placeholder + open/save actions
- * (invariant 8) and `doctor` reports honestly whether preview is available.
+ * NB: only detection lives here now. Images are drawn as kitty Unicode placeholders by
+ * `kitty-graphics.ts` / `kitty-images.ts`; the raw-emit builders below are not used by the app.
+ * Everywhere else the half-block cell renderer applies (docs/DECISIONS.md 2026-08-07).
  */
 
 export type ImageProtocol = 'kitty' | 'iterm2'
 
 /** Detect the terminal's inline-image protocol from the environment, or null
- *  when none is recognised. Recognises kitty (and terminals that export
+ *  when none is recognised. Recognises kitty and Ghostty (and terminals that export
  *  `KITTY_WINDOW_ID`), iTerm2, WezTerm, and `LC_TERMINAL=iTerm2`. */
 export function detectImageProtocol(env: Record<string, string | undefined>): ImageProtocol | null {
   const term = env.TERM ?? ''
   const termProgram = env.TERM_PROGRAM ?? ''
-  if (term.includes('kitty') || env.KITTY_WINDOW_ID !== undefined) return 'kitty'
+  if (
+    term.includes('kitty') ||
+    term.includes('ghostty') ||
+    termProgram === 'ghostty' ||
+    env.KITTY_WINDOW_ID !== undefined
+  ) {
+    return 'kitty'
+  }
   if (termProgram === 'iTerm.app' || termProgram === 'WezTerm' || env.LC_TERMINAL === 'iTerm2') {
     return 'iterm2'
   }
@@ -81,7 +85,31 @@ export function buildImageSequence(
 /** A one-line, human-readable summary of inline-image support, for `doctor`. */
 export function describeImagePreview(env: Record<string, string | undefined>): string {
   const protocol = detectImageProtocol(env)
-  if (protocol === 'kitty') return 'Supported — kitty graphics protocol detected.'
-  if (protocol === 'iterm2') return 'Supported — iTerm2 inline-images protocol detected.'
-  return 'Not detected — attachments show a text placeholder; use o/s to open or save.'
+  if (protocol === 'kitty')
+    return 'Supported — real pixels via the kitty graphics protocol (BEEPTUI_IMAGES=cells turns it off).'
+  if (protocol === 'iterm2')
+    return 'Not used — iTerm2 protocol detected, but attachments render as half-block thumbnails.'
+  return 'Not detected — attachments render as half-block thumbnails; use o/s to open or save.'
+}
+
+/**
+ * Whether inline images should be sent as real pixels (kitty placeholders).
+ * `BEEPTUI_IMAGES=cells` forces the half-block fallback, `BEEPTUI_IMAGES=kitty` skips detection.
+ * Inside a multiplexer the sequences are not passed through, so it stays on cells there.
+ */
+export function shouldUseKittyImages(
+  env: Record<string, string | undefined>,
+  caps: { kitty_graphics: boolean; multiplexer: string } | null
+): boolean {
+  const setting = env.BEEPTUI_IMAGES
+  if (setting === 'cells') return false
+  const multiplexed =
+    (caps !== null && caps.multiplexer !== 'none') ||
+    env.TMUX !== undefined ||
+    env.STY !== undefined
+  if (multiplexed) return false
+  if (setting === 'kitty') return true
+  // The terminal's own reply arrives asynchronously after launch, so a kitty-family
+  // TERM/TERM_PROGRAM counts too; that way the very first images already use pixels.
+  return caps?.kitty_graphics === true || detectImageProtocol(env) === 'kitty'
 }

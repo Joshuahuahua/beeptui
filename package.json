@@ -15,7 +15,7 @@
     "unrs-resolver"
   ],
   "scripts": {
-    "dev": "bun run --filter '@beeptui/cli' dev",
+    "dev": "bun run --cwd apps/cli dev",
     "build": "bun run --filter '@beeptui/cli' build",
     "typecheck": "bun run --filter '*' typecheck",
     "lint": "eslint . && bun run --filter '@beeptui/www' lint",
