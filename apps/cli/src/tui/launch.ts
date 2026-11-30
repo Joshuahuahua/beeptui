@@ -268,6 +268,7 @@ export async function launch(
       store,
       previewCache,
       onQuit,
+      onToggleConsole: () => renderer.console.toggle(),
       onRefresh,
       onOpenChat,
       onLoadOlder,

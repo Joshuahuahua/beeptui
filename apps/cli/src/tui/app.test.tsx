@@ -357,6 +357,18 @@ describe('App shell', () => {
       expect(store.getState().drafts.c1).toBe('hiq')
     })
 
+    test('Ctrl+` (sent as NUL by legacy terminals) toggles the error console, even in compose', async () => {
+      const store = openChatStore()
+      let toggled = 0
+      const { renderOnce, mockInput } = await renderApp(store, { onToggleConsole: () => toggled++ })
+      await renderOnce()
+      await mockInput.pressKey(' ', { ctrl: true })
+      await mockInput.pressKey('i')
+      await mockInput.pressKey(' ', { ctrl: true })
+      expect(toggled).toBe(2)
+      expect(store.getState().drafts.c1 ?? '').toBe('')
+    })
+
     test('Ctrl+C in compose clears the draft and does not quit; outside compose it quits', async () => {
       const store = openChatStore()
       let quit = 0

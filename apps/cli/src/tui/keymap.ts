@@ -25,6 +25,7 @@ export type Command =
   | 'toggle-unread'
   | 'toggle-density'
   | 'cycle-theme'
+  | 'toggle-console'
   | 'quit'
 
 /** Grouping used by the help overlay. */
@@ -159,7 +160,7 @@ export const KEYMAP: readonly Binding[] = [
     keys: ['shift+d'],
     display: 'D',
     command: 'toggle-density',
-    description: 'Toggle compact/comfortable layout',
+    description: 'Compact/comfortable layout',
     context: 'global',
   },
   {
@@ -170,6 +171,14 @@ export const KEYMAP: readonly Binding[] = [
     context: 'global',
   },
   { keys: ['r'], display: 'r', command: 'refresh', description: 'Refresh', context: 'global' },
+  {
+    // Matched on the raw ctrl modifier in the app; this token never equals a plain key name.
+    keys: ['ctrl+`'],
+    display: 'Ctrl+`',
+    command: 'toggle-console',
+    description: 'Error console',
+    context: 'global',
+  },
   { keys: ['q'], display: 'q', command: 'quit', description: 'Quit', context: 'global' },
 ]
 

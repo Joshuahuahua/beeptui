@@ -47,6 +47,8 @@ const BUILTIN_REGISTRY = new Map<string, Theme>(Object.entries(BUILTIN_THEMES))
 export interface AppProps {
   store: Store
   onQuit: () => void
+  /** Show or hide OpenTUI's error console (Ctrl+`). */
+  onToggleConsole?: () => void
   onRefresh: () => void
   /** Open a chat (select + focus + load its messages). */
   onOpenChat: (chatId: string) => void
@@ -96,6 +98,7 @@ export interface AppProps {
 export function App({
   store,
   onQuit,
+  onToggleConsole,
   onRefresh,
   onOpenChat,
   onLoadOlder,
@@ -209,6 +212,13 @@ export function App({
     if (key.defaultPrevented) return
     // Read live state (the closure's `state` can be stale under fast input).
     const s = store.getState()
+
+    // The error console can open on its own; this closes (or reopens) it from anywhere.
+    // Terminals without CSI-u key reporting send Ctrl+` as a NUL byte (same as Ctrl+Space).
+    if ((key.ctrl === true && key.name === '`') || key.sequence === '\u0000') {
+      onToggleConsole?.()
+      return
+    }
 
     // The renderer no longer exits on Ctrl+C (see launch.ts), so quit here. In the
     // compose box Ctrl+C only clears the draft (handled by Compose), never quits.
