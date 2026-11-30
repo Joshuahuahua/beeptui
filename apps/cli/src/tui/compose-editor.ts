@@ -46,7 +46,9 @@ export function applyComposeKey(text: string, cursor: number, key: EditorKey): C
   switch (key.name) {
     case 'return':
     case 'enter':
-      return key.shift === true ? insert(text, clampedCursor, '\n') : { type: 'send' }
+      return key.shift === true || key.meta === true
+        ? insert(text, clampedCursor, '\n')
+        : { type: 'send' }
     case 'escape':
     case 'tab':
       return { type: 'blur' }

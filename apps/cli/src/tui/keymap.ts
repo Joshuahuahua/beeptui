@@ -177,7 +177,7 @@ export const KEYMAP: readonly Binding[] = [
  *  here so the help overlay documents them too. */
 export const COMPOSE_HELP: ReadonlyArray<{ display: string; description: string }> = [
   { display: '⏎', description: 'Send' },
-  { display: 'Shift+⏎', description: 'Newline' },
+  { display: 'Shift/Alt+⏎', description: 'Newline' },
   { display: 'Ctrl+V', description: 'Paste clipboard image' },
   { display: 'Esc / Tab', description: 'Back to conversation' },
 ]

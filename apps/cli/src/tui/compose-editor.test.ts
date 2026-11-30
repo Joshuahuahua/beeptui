@@ -23,6 +23,14 @@ describe('applyComposeKey', () => {
     })
   })
 
+  test('Alt+Enter inserts a newline too', () => {
+    expect(applyComposeKey('hi', 2, { name: 'return', meta: true })).toEqual({
+      type: 'edit',
+      text: 'hi\n',
+      cursor: 3,
+    })
+  })
+
   test('Enter sends; Shift+Enter inserts a newline', () => {
     expect(applyComposeKey('hi', 2, { name: 'return' })).toEqual({ type: 'send' })
     expect(applyComposeKey('hi', 2, { name: 'return', shift: true })).toEqual({
