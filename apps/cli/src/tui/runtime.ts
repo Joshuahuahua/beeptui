@@ -60,6 +60,8 @@ export interface SendParams {
   timestamp: string
   /** When present, send as a reply to this message id (capability-gated upstream). */
   replyToId?: string
+  /** Underlying chat to deliver to (merged chats). Defaults to `chatId`. */
+  targetChatId?: string
   /** A pasted image to upload and attach. If the upload fails the send fails (nothing is
    *  sent without it). */
   image?: PendingImage
@@ -126,6 +128,10 @@ export async function openChat(
   dispatch({ type: 'chat/selected', chatId })
   dispatch({ type: 'focus/changed', focus: 'conversation' })
   try {
+    const chat = getState?.().chats[chatId]
+    if (chat?.mergedChatIds !== undefined) {
+      void loadMergeSources(gateway, dispatch, chatId, chat.mergedChatIds)
+    }
     const page = await gateway.listMessages(chatId)
     dispatch({
       type: 'messages/loaded',
@@ -140,6 +146,27 @@ export async function openChat(
     const error = normalizeError(err)
     dispatch({ type: 'error/raised', kind: error.kind, message: error.message })
   }
+}
+
+/** Resolve which platforms a merged chat can send to. A source that fails to load is
+ *  left out; with none left the chat shows no target and sends to the merged chat. */
+async function loadMergeSources(
+  gateway: Gateway,
+  dispatch: Dispatch,
+  chatId: string,
+  ids: string[]
+): Promise<void> {
+  const results = await Promise.all(
+    ids.map(async (id) => {
+      try {
+        return { chatId: id, network: (await gateway.getChat(id)).network }
+      } catch {
+        return null
+      }
+    })
+  )
+  const sources = results.filter((r) => r !== null)
+  dispatch({ type: 'merge/sourcesLoaded', chatId, sources })
 }
 
 /** Most extra pages fetched hunting for the first unread message, so a chat with
@@ -198,7 +225,7 @@ async function attemptSend(
             mimeType: params.image.mimeType,
           }
         : undefined
-    await gateway.sendMessage(params.chatId, params.text, {
+    await gateway.sendMessage(params.targetChatId ?? params.chatId, params.text, {
       ...(params.replyToId !== undefined ? { replyToId: params.replyToId } : {}),
       ...(attachment !== undefined ? { attachment } : {}),
     })

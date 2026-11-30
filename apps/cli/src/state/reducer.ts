@@ -16,7 +16,7 @@ import { conversationActionsFor, QUICK_REACTIONS, SETTINGS_ITEMS } from '@/state
 import { conversationContentWidth, offsetToShowMessage } from '@/state/conversation-scroll.ts'
 import { muteOptionsFor } from '@/state/mute.ts'
 import { layOutMessages, totalRows, type MessageLayout } from '@/state/message-layout.ts'
-import { matchesFilter, selectSelectedMessage } from '@/state/selectors.ts'
+import { matchesFilter, selectScopeOrder, selectSelectedMessage } from '@/state/selectors.ts'
 
 /** Loaded messages of the active chat, or [] when none is selected. */
 function activeItems(state: AppState): readonly MessageEntity[] {
@@ -670,9 +670,30 @@ export function reduce(state: AppState, event: AppEvent): AppState {
     case 'search/queryChanged':
       return { ...state, searchQuery: event.query }
 
+    case 'merge/sourcesLoaded': {
+      const prev = state.mergeSources[event.chatId]
+      // Keep the chosen target when the same sources reload (reopening the chat).
+      const same =
+        prev !== undefined &&
+        prev.length === event.sources.length &&
+        prev.every((s, i) => s.chatId === event.sources[i]?.chatId)
+      return {
+        ...state,
+        mergeSources: { ...state.mergeSources, [event.chatId]: event.sources },
+        sendTargets: same ? state.sendTargets : { ...state.sendTargets, [event.chatId]: 0 },
+      }
+    }
+
+    case 'merge/targetCycled': {
+      const count = state.mergeSources[event.chatId]?.length ?? 0
+      if (count < 2) return state
+      const next = ((state.sendTargets[event.chatId] ?? 0) + 1) % count
+      return { ...state, sendTargets: { ...state.sendTargets, [event.chatId]: next } }
+    }
+
     case 'filter/scopeCycled': {
       // Rail order is 'all' followed by accounts in their loaded order.
-      const order = ['all', ...state.accountOrder]
+      const order = selectScopeOrder(state)
       const current = order.indexOf(state.filter.scope)
       const from = current === -1 ? 0 : current
       const scope = order[(from + event.direction + order.length) % order.length] ?? 'all'
@@ -689,7 +710,7 @@ export function reduce(state: AppState, event: AppEvent): AppState {
     case 'rail/cursorMoved': {
       // The rail cursor walks scopes plus the Archived toggle. Landing on a scope
       // live-selects it (current behaviour); landing on Archived leaves the scope.
-      const order = ['all', ...state.accountOrder, RAIL_ARCHIVED_ID, RAIL_SETTINGS_ID]
+      const order = [...selectScopeOrder(state), RAIL_ARCHIVED_ID, RAIL_SETTINGS_ID]
       const current = order.indexOf(state.railCursor)
       const from = current === -1 ? 0 : current
       const next = order[(from + event.direction + order.length) % order.length] ?? 'all'

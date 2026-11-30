@@ -64,7 +64,13 @@ export interface ChatSummary {
    *  Absent when the API didn't report it (treated as "attempt, then degrade"). */
   canReact?: boolean
   lastActivity?: string
+  /** Ids of the per-platform chats a merged chat is built from. Present (and non-empty)
+   *  only on merged chats, whose `network` is reported as `MERGED_NETWORK`. */
+  mergedChatIds?: string[]
 }
+
+/** The network label shown for a merged chat (Beeper itself reports `Beeper`). */
+export const MERGED_NETWORK = 'Merged'
 
 export type AttachmentKind = 'image' | 'video' | 'audio' | 'file'
 
@@ -155,10 +161,14 @@ export function mapAccount(account: BeeperDesktop.Account): Account {
 }
 
 export function mapChat(chat: BeeperDesktop.Chat): ChatSummary {
+  // The SDK types predate merged chats; the API reports them as `merge.chatIDs`.
+  const mergedIds = (chat as { merge?: { chatIDs?: string[] } | null }).merge?.chatIDs
+  const merged = mergedIds !== undefined && mergedIds.length > 0
   return {
     id: chat.id,
     accountId: chat.accountID,
-    network: chat.network,
+    network: merged ? MERGED_NETWORK : chat.network,
+    ...(merged ? { mergedChatIds: [...mergedIds] } : {}),
     title: chat.title,
     type: chat.type,
     unreadCount: chat.unreadCount,

@@ -8,6 +8,7 @@ import {
   selectLastFailedSend,
   selectNetworkRail,
   selectReplyContext,
+  selectSendTarget,
   selectSelectedMessage,
   selectEditTarget,
   isEditable,
@@ -425,6 +426,17 @@ export function App({
       return
     }
 
+    // Tab picks the platform a merged chat sends to, from the conversation or compose.
+    if (
+      key.name === 'tab' &&
+      (s.focus === 'conversation' || s.focus === 'compose') &&
+      s.selectedChatId !== null &&
+      selectSendTarget(s, s.selectedChatId) !== null
+    ) {
+      store.dispatch({ type: 'merge/targetCycled', chatId: s.selectedChatId })
+      return
+    }
+
     // Compose owns every key while focused (letters must type, not run commands).
     if (s.focus === 'compose') return
 
@@ -673,6 +685,7 @@ export function App({
     }
   })
 
+  const sendTarget = chatOpen ? selectSendTarget(state, selectedChatId) : null
   const replyContext = selectReplyContext(state)
   const editTarget = selectEditTarget(state)
   const composePane = chatOpen ? (
@@ -685,6 +698,8 @@ export function App({
       }
       editing={editTarget !== null}
       focused={focus === 'compose'}
+      targetLabel={sendTarget?.network ?? null}
+      onTab={sendTarget !== null ? () => {} : undefined}
       hasFailedSend={failedSend !== null}
       replyContext={replyContext}
       hasImage={state.pendingImages[selectedChatId] !== undefined}

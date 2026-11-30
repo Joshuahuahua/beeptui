@@ -189,6 +189,7 @@ export const COMPOSE_HELP: ReadonlyArray<{ display: string; description: string 
   { display: 'Shift/Alt+⏎', description: 'Newline' },
   { display: 'Ctrl+V', description: 'Paste clipboard image' },
   { display: 'Esc / Tab', description: 'Back to conversation' },
+  { display: 'Tab', description: 'Merged: next platform' },
 ]
 
 /** Network-rail keys (while the rail has focus); j/k reuse the move bindings and

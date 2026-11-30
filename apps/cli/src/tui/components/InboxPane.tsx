@@ -35,6 +35,7 @@ export function networkMarker(network: string): string {
     Twitter: 'X',
     LinkedIn: 'LI',
     iMessage: 'iM',
+    Merged: 'MG',
   }
   return known[network] ?? network.slice(0, 2).toUpperCase()
 }
@@ -55,6 +56,7 @@ const DEFAULT_NETWORK_COLORS: NetworkColors = {
   Twitter: '#7dd3fc',
   LinkedIn: '#0a66c2',
   iMessage: '#34da50',
+  Merged: '#f5a524',
 }
 
 /** Brand-ish accent colour for a network, used to tint its marker so networks

@@ -321,6 +321,14 @@ A theme picked in the TUI (picker or `t`) is saved to `view_state.theme_name` an
 Components call `useTheme()` (`context.tsx`); never hardcode hex.
 Per-network accent colors come from `theme.networkColors`.
 
+### Merged chats
+
+Beeper reports a merged chat as a `matrix`/`Beeper` chat with `merge.chatIDs` (the per-platform chats, retrievable by id but absent from the chat list).
+`mapChat` sets `network` to `Merged` and `mergedChatIds`; the rail gets a `merged` scope (`MERGED_SCOPE_ID`) that only lists them, and account scopes exclude them.
+Opening one resolves each source's network (`merge/sourcesLoaded`).
+Tab in Conversation or Compose cycles the target (`merge/targetCycled`, `selectSendTarget`); the Compose title shows `→ <network>`.
+Sends go to the underlying chat (`SendParams.targetChatId`) while the optimistic message stays in the merged chat.
+
 ### Message layout and the row-exact viewport
 
 - `layOutMessage(s)` in `state/message-layout.ts` turns a message into `LayoutRow`s:

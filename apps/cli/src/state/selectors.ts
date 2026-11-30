@@ -1,5 +1,6 @@
+import { MERGED_NETWORK } from '@/beeper/types.ts'
 import type { ChatSummary } from '@/beeper/types.ts'
-import { RAIL_ARCHIVED_ID, RAIL_SETTINGS_ID } from '@/state/types.ts'
+import { MERGED_SCOPE_ID, RAIL_ARCHIVED_ID, RAIL_SETTINGS_ID } from '@/state/types.ts'
 import type { AppState, ConnectionState, MessageEntity } from '@/state/types.ts'
 import { htmlToPlainText } from '@/state/message-html.ts'
 
@@ -19,11 +20,38 @@ export interface InboxRow {
   isSelected: boolean
 }
 
+/** The rail scope a chat lives under: its account, or `merged` for merged chats
+ *  (which Beeper files under its own `matrix` account, but the user sees as a network). */
+export function chatScopeId(chat: ChatSummary): string {
+  return chat.mergedChatIds !== undefined ? MERGED_SCOPE_ID : chat.accountId
+}
+
+/** The platform a merged chat currently sends to, or null for a non-merged chat
+ *  (or one whose sources haven't loaded yet). */
+export function selectSendTarget(
+  state: AppState,
+  chatId: string
+): { chatId: string; network: string; index: number; count: number } | null {
+  const sources = state.mergeSources[chatId]
+  if (sources === undefined || sources.length === 0) return null
+  const index = Math.min(state.sendTargets[chatId] ?? 0, sources.length - 1)
+  const source = sources[index]
+  if (source === undefined) return null
+  return { chatId: source.chatId, network: source.network, index, count: sources.length }
+}
+
+/** Scope ids in rail order: 'all', then `merged` (only when a merged chat exists),
+ *  then each account. */
+export function selectScopeOrder(state: AppState): string[] {
+  const hasMerged = Object.values(state.chats).some((c) => c.mergedChatIds !== undefined)
+  return ['all', ...(hasMerged ? [MERGED_SCOPE_ID] : []), ...state.accountOrder]
+}
+
 /** Does a chat pass the current inbox filter (scope + archived + unreadOnly)?
  *  Exported for the reducer, which seeds the inbox cursor onto the first chat a
  *  user can actually see. */
 export function matchesFilter(chat: ChatSummary, filter: AppState['filter']): boolean {
-  if (filter.scope !== 'all' && chat.accountId !== filter.scope) return false
+  if (filter.scope !== 'all' && chatScopeId(chat) !== filter.scope) return false
   if (chat.isArchived !== filter.archived) return false
   if (filter.unreadOnly && chat.unreadCount === 0) return false
   return true
@@ -83,7 +111,8 @@ export function selectNetworkRail(state: AppState): NetworkRailEntry[] {
     const chat = state.chats[id]
     if (!chat || chat.isArchived !== state.filter.archived) continue
     unreadAll += chat.unreadCount
-    unreadByAccount[chat.accountId] = (unreadByAccount[chat.accountId] ?? 0) + chat.unreadCount
+    const scopeId = chatScopeId(chat)
+    unreadByAccount[scopeId] = (unreadByAccount[scopeId] ?? 0) + chat.unreadCount
   }
 
   const entries: NetworkRailEntry[] = [
@@ -97,7 +126,19 @@ export function selectNetworkRail(state: AppState): NetworkRailEntry[] {
       kind: 'scope',
     },
   ]
-  for (const accountId of state.accountOrder) {
+  for (const accountId of selectScopeOrder(state).slice(1)) {
+    if (accountId === MERGED_SCOPE_ID) {
+      entries.push({
+        id: MERGED_SCOPE_ID,
+        label: MERGED_NETWORK,
+        network: MERGED_NETWORK,
+        unreadCount: unreadByAccount[MERGED_SCOPE_ID] ?? 0,
+        isSelected: state.filter.scope === MERGED_SCOPE_ID,
+        isCursor: state.railCursor === MERGED_SCOPE_ID,
+        kind: 'scope',
+      })
+      continue
+    }
     const account = state.accounts[accountId]
     if (!account) continue
     entries.push({

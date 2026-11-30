@@ -24,6 +24,15 @@ export const RAIL_ARCHIVED_ID = 'archived'
  *  scope and not a toggle — landing on it and pressing ⏎ opens a flyout. */
 export const RAIL_SETTINGS_ID = 'settings'
 
+/** Rail scope id for merged chats (a network of their own). Not an account id. */
+export const MERGED_SCOPE_ID = 'merged'
+
+/** One platform a merged chat can send to: the underlying per-platform chat. */
+export interface MergeSource {
+  chatId: string
+  network: string
+}
+
 /** Which pane has keyboard focus. Ordered outer→inner: the network rail (filter),
  *  the chat list (inbox), the conversation, and the compose box within it. `Esc`
  *  walks this back out toward the rail. */
@@ -197,6 +206,10 @@ export interface AppState {
   /** Per-chat pasted image awaiting send. In memory only: never persisted or logged
    *  (invariant 6). Beeper takes one attachment per message, so one per chat. */
   pendingImages: Record<string, PendingImage>
+  /** Per merged chat: the platforms it can send to (resolved when the chat opens). */
+  mergeSources: Record<string, MergeSource[]>
+  /** Per merged chat: the index into `mergeSources` that Compose sends to. Absent = 0. */
+  sendTargets: Record<string, number>
   server: ServerInfo | null
   error: { kind: BeeperErrorKind; message: string } | null
   /** Ephemeral one-line notice (e.g. archive result / unsupported action). Shown
@@ -242,6 +255,8 @@ export const initialState: AppState = {
   messageSearch: initialMessageSearch,
   drafts: {},
   pendingImages: {},
+  mergeSources: {},
+  sendTargets: {},
   server: null,
   error: null,
   notice: null,
@@ -304,6 +319,9 @@ export type AppEvent =
   | { type: 'emojiSearch/queryChanged'; query: string }
   | { type: 'emojiSearch/moved'; delta: number }
   | { type: 'search/queryChanged'; query: string }
+  | { type: 'merge/sourcesLoaded'; chatId: string; sources: MergeSource[] }
+  /** Cycle which platform a merged chat sends to (Tab). */
+  | { type: 'merge/targetCycled'; chatId: string }
   | { type: 'filter/scopeCycled'; direction: 1 | -1 }
   | { type: 'filter/scopeSelected'; scope: FilterScope }
   /** Move the rail cursor over ['all', ...accounts, 'archived']. */

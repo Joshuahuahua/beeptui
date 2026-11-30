@@ -1,0 +1,87 @@
+import { describe, expect, test } from 'bun:test'
+import { reduce } from '@/state/reducer.ts'
+import { initialState, type AppState } from '@/state/types.ts'
+import { selectInboxRows, selectNetworkRail, selectSendTarget } from '@/state/selectors.ts'
+import { mapChat, MERGED_NETWORK } from '@/beeper/types.ts'
+import type { ChatSummary } from '@/beeper/types.ts'
+
+const merged: ChatSummary = {
+  id: 'm1',
+  accountId: 'matrix',
+  network: MERGED_NETWORK,
+  title: 'Pat',
+  type: 'single',
+  unreadCount: 1,
+  isArchived: false,
+  isMuted: false,
+  mergedChatIds: ['a', 'b'],
+}
+const plain: ChatSummary = { ...merged, id: 'p1', network: 'Beeper', title: 'Bot' }
+delete plain.mergedChatIds
+
+function loaded(): AppState {
+  let s = reduce(initialState, { type: 'chats/loaded', chats: [merged, plain] })
+  s = reduce(s, {
+    type: 'accounts/loaded',
+    accounts: [
+      {
+        id: 'matrix',
+        network: 'Beeper',
+        bridgeType: 'matrix',
+        provider: 'local',
+        displayName: 'x',
+      },
+    ],
+  })
+  return s
+}
+
+describe('merged chats', () => {
+  test('mapChat flags merged chats and relabels the network', () => {
+    const c = mapChat({
+      id: 'm',
+      accountID: 'matrix',
+      network: 'Beeper',
+      type: 'single',
+      title: 't',
+      unreadCount: 0,
+      participants: { items: [], hasMore: false, total: 0 },
+      merge: { chatIDs: ['a', 'b'] },
+    } as never)
+    expect(c.network).toBe(MERGED_NETWORK)
+    expect(c.mergedChatIds).toEqual(['a', 'b'])
+  })
+
+  test('rail gets a Merged scope that only lists merged chats', () => {
+    let s = loaded()
+    expect(selectNetworkRail(s).map((e) => e.id)).toEqual([
+      'all',
+      'merged',
+      'matrix',
+      'archived',
+      'settings',
+    ])
+    s = reduce(s, { type: 'filter/scopeSelected', scope: 'merged' })
+    expect(selectInboxRows(s).map((r) => r.id)).toEqual(['m1'])
+    s = reduce(s, { type: 'filter/scopeSelected', scope: 'matrix' })
+    expect(selectInboxRows(s).map((r) => r.id)).toEqual(['p1'])
+  })
+
+  test('Tab cycles the send target and wraps', () => {
+    let s = loaded()
+    expect(selectSendTarget(s, 'm1')).toBeNull()
+    s = reduce(s, {
+      type: 'merge/sourcesLoaded',
+      chatId: 'm1',
+      sources: [
+        { chatId: 'a', network: 'Instagram' },
+        { chatId: 'b', network: 'Discord' },
+      ],
+    })
+    expect(selectSendTarget(s, 'm1')?.network).toBe('Instagram')
+    s = reduce(s, { type: 'merge/targetCycled', chatId: 'm1' })
+    expect(selectSendTarget(s, 'm1')?.chatId).toBe('b')
+    s = reduce(s, { type: 'merge/targetCycled', chatId: 'm1' })
+    expect(selectSendTarget(s, 'm1')?.chatId).toBe('a')
+  })
+})

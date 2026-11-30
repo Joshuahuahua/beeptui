@@ -9,6 +9,11 @@ export interface ComposeProps {
   draft: string
   focused: boolean
   hasFailedSend: boolean
+  /** Platform a merged chat will send to, shown in the title. Null for ordinary chats. */
+  targetLabel?: string | null
+  /** Present when Tab is claimed by the app (merged chat): Compose then ignores Tab
+   *  instead of blurring. */
+  onTab?: (() => void) | undefined
   /** Reply context to show above the editor while replying, or null. */
   replyContext?: { sender: string; snippet: string } | null
   /** True while a pasted image is waiting to be sent (shown in the hint). */
@@ -44,6 +49,8 @@ export function Compose({
   draft,
   focused,
   hasFailedSend,
+  targetLabel = null,
+  onTab,
   replyContext,
   hasImage = false,
   onPasteImage,
@@ -84,6 +91,7 @@ export function Compose({
       onEdit('')
       return
     }
+    if (key.name === 'tab' && onTab !== undefined) return
     const { text, cursor } = ref.current
     const result = applyComposeKey(text, cursor, {
       name: key.name,
@@ -127,19 +135,9 @@ export function Compose({
     <box
       // The title carries the mode: a reply in progress is a different thing
       // from a fresh message, and the quoted line alone was easy to miss.
-      title={
-        editing
-          ? focused
-            ? 'Editing message ●'
-            : 'Editing message'
-          : replyContext
-            ? focused
-              ? 'Replying in thread ●'
-              : 'Replying in thread'
-            : focused
-              ? 'Compose ●'
-              : 'Compose'
-      }
+      title={`${
+        editing ? 'Editing message' : replyContext ? 'Replying in thread' : 'Compose'
+      }${targetLabel !== null ? ` → ${targetLabel}` : ''}${focused ? ' ●' : ''}`}
       border
       borderColor={focused ? theme.borderFocused : theme.border}
       style={{

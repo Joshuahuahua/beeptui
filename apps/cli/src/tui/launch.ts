@@ -18,7 +18,7 @@ import { demoScenario, runDemoScenario } from '@/tui/demo-scenarios.ts'
 import type { Gateway } from '@/tui/runtime.ts'
 import { createStore } from '@/state/store.ts'
 import { initialState } from '@/state/types.ts'
-import { selectTotalUnread } from '@/state/selectors.ts'
+import { selectSendTarget, selectTotalUnread } from '@/state/selectors.ts'
 import { createStatusWriter } from '@/tui/terminal-status.ts'
 import { attachPersistence, openUiStore } from '@/store/index.ts'
 import { startWatch, type WatchHandle } from '@/beeper/watch.ts'
@@ -203,9 +203,11 @@ export async function launch(
     const clientId = crypto.randomUUID()
     const image = store.getState().pendingImages[chatId]
     if (image !== undefined) sentImages.set(clientId, image)
+    const target = selectSendTarget(store.getState(), chatId)
     void submitSend(gateway, store.dispatch, {
       chatId,
       clientId,
+      ...(target !== null ? { targetChatId: target.chatId } : {}),
       text,
       timestamp: new Date().toISOString(),
       ...(replyToId !== undefined ? { replyToId } : {}),
@@ -223,9 +225,11 @@ export async function launch(
   }
   const onRetry = (chatId: string, clientId: string, text: string) => {
     const image = sentImages.get(clientId)
+    const target = selectSendTarget(store.getState(), chatId)
     void retrySend(gateway, store.dispatch, {
       chatId,
       clientId,
+      ...(target !== null ? { targetChatId: target.chatId } : {}),
       text,
       ...(image !== undefined ? { image } : {}),
       timestamp: new Date().toISOString(),
