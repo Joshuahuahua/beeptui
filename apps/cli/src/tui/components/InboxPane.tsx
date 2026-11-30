@@ -95,6 +95,12 @@ export const InboxPane = memo(function InboxPane({
   // box over the status bar and the selection can scroll out of sight.
   const selectedIndex = rows.findIndex((row) => row.isSelected)
   const { start, end } = inboxWindow(rows.length, selectedIndex, inboxCapacity(height, pad))
+  // Relative line numbers (vim `relativenumber`): distance from the selection, with the selected
+  // row showing its own 1-based position. Gutter width fits the widest visible number.
+  const anchor = Math.max(0, selectedIndex)
+  const gutter = String(Math.max(rows.length, 1)).length
+  const numberFor = (index: number) =>
+    String(index === anchor ? index + 1 : Math.abs(index - anchor)).padStart(gutter)
   return (
     <box
       title={focused ? 'Chats ●' : 'Chats'}
@@ -117,10 +123,11 @@ export const InboxPane = memo(function InboxPane({
       ) : (
         rows
           .slice(start, end)
-          .map((row) => (
+          .map((row, i) => (
             <InboxRowView
               key={row.id}
               row={row}
+              lineNumber={numberFor(start + i)}
               networkColors={networkColors}
               contentWidth={contentWidth}
             />
@@ -132,10 +139,12 @@ export const InboxPane = memo(function InboxPane({
 
 function InboxRowView({
   row,
+  lineNumber,
   networkColors,
   contentWidth,
 }: {
   row: InboxRow
+  lineNumber: string
   networkColors?: NetworkColors | undefined
   contentWidth: number
 }) {
@@ -145,9 +154,10 @@ function InboxRowView({
   const muted = row.isMuted ? ' 🔇' : ''
   const selected = row.isSelected
   const marker = `${prefix} ${networkMarker(row.network)}`
+  const numberWidth = lineNumber.length + 1
   // Clip the title so the whole row fits one line: budget = content width minus
   // the marker, the two-space gap, and the unread/mute suffixes (kept intact).
-  const titleBudget = contentWidth - marker.length - 2 - unread.length - muted.length
+  const titleBudget = contentWidth - numberWidth - marker.length - 2 - unread.length - muted.length
   const title = clipText(row.title, titleBudget)
   // The network marker is tinted by network; the title stays readable on the
   // selection highlight. `height: 1` + overflow guarantees no wrap even if a
@@ -161,6 +171,9 @@ function InboxRowView({
         ...(selected ? { backgroundColor: theme.selectionBg } : {}),
       }}
     >
+      <text
+        style={{ fg: row.hasUnread ? theme.warning : selected ? theme.selectionFg : theme.border }}
+      >{`${lineNumber} `}</text>
       <text style={{ fg: networkColor(row.network, networkColors) }}>{marker}</text>
       <text style={selected ? { fg: theme.selectionFg } : {}}>{`  ${title}${unread}${muted}`}</text>
     </box>

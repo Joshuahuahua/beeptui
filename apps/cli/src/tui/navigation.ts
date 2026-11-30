@@ -10,7 +10,7 @@ import type { InboxRow } from '@/state/selectors.ts'
 export function moveSelection(
   rows: InboxRow[],
   currentId: string | null,
-  delta: 1 | -1
+  delta: number
 ): string | null {
   if (rows.length === 0) return null
   const index = rows.findIndex((r) => r.id === currentId)

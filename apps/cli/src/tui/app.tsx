@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { useKeyboard, useTerminalDimensions } from '@opentui/react'
 import {
   selectActiveConversation,
@@ -180,6 +180,9 @@ export function App({
   useEffect(() => {
     if (pendingOlder !== null && pendingCursor !== null) onLoadOlder(pendingOlder, pendingCursor)
   }, [onLoadOlder, pendingOlder, pendingCursor])
+
+  // Vim-style count prefix for the chat list (`5j`); reset by any non-digit key.
+  const pendingCount = useRef('')
 
   useKeyboard((key) => {
     // Read live state (the closure's `state` can be stale under fast input).
@@ -435,17 +438,30 @@ export function App({
     }
 
     if (s.focus === 'inbox') {
+      const seq = key.sequence ?? ''
+      if (
+        command === null &&
+        !key.ctrl &&
+        !key.meta &&
+        /^[0-9]$/.test(seq) &&
+        (seq !== '0' || pendingCount.current !== '')
+      ) {
+        pendingCount.current = (pendingCount.current + seq).slice(0, 6)
+        return
+      }
+      const count = Math.max(1, Number(pendingCount.current) || 1)
+      pendingCount.current = ''
       switch (command) {
         case 'move-down':
           store.dispatch({
             type: 'chat/selected',
-            chatId: moveSelection(currentRows, s.selectedChatId, 1),
+            chatId: moveSelection(currentRows, s.selectedChatId, count),
           })
           break
         case 'move-up':
           store.dispatch({
             type: 'chat/selected',
-            chatId: moveSelection(currentRows, s.selectedChatId, -1),
+            chatId: moveSelection(currentRows, s.selectedChatId, -count),
           })
           break
         case 'top':

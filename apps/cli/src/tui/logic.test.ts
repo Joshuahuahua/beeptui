@@ -42,6 +42,8 @@ describe('navigation', () => {
     expect(moveSelection(rows, 'a', -1)).toBe('a') // clamp top
     expect(moveSelection(rows, 'c', 1)).toBe('c') // clamp bottom
     expect(moveSelection([], 'a', 1)).toBeNull()
+    expect(moveSelection(rows, 'a', 2)).toBe('c') // count jump
+    expect(moveSelection(rows, 'c', -5)).toBe('a') // count clamps
   })
 
   test('edgeSelection jumps to first/last', () => {
