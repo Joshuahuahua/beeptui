@@ -39,6 +39,7 @@ import {
   submitSend,
   watchStatusToConnection,
 } from '@/tui/runtime.ts'
+import { writeClipboardText } from '@/tui/clipboard-text.ts'
 import { openFile, runNotifier, saveToDownloads } from '@/tui/os-open.ts'
 import { buildNotifyArgs, shouldNotify } from '@/tui/notify.ts'
 import { applyKeymapOverrides, KEYMAP } from '@/tui/keymap.ts'
@@ -217,6 +218,15 @@ export async function launch(
     void submitEdit(gateway, store.dispatch, chatId, messageId, text)
   }
 
+  const onYank = (text: string) => {
+    void writeClipboardText(text).then((result) =>
+      store.dispatch({
+        type: 'notice/shown',
+        message: result.ok ? 'Copied message text' : result.reason,
+      })
+    )
+  }
+
   createRoot(renderer).render(
     createElement(App, {
       store,
@@ -235,6 +245,7 @@ export async function launch(
       onSaveAttachment,
       onReact,
       onEditMessage,
+      onYank,
       keymap,
       themeRegistry,
       ...(theme !== null ? { networkColors: theme.networkColors } : {}),

@@ -74,6 +74,8 @@ export interface AppProps {
   onReact: (chatId: string, messageId: string, reactionKey: string) => void
   /** Submit an edit of your own message (explicit send in edit mode only). */
   onEditMessage?: (chatId: string, messageId: string, text: string) => void
+  /** Copy a message's plain text to the clipboard (`y`). */
+  onYank?: (text: string) => void
   /** Effective keymap (base + user config overrides). Defaults to the base. */
   keymap?: readonly Binding[]
   /** Per-network colour overrides from `config.theme.networkColors`. */
@@ -107,6 +109,7 @@ export function App({
   onSaveAttachment,
   onReact,
   onEditMessage,
+  onYank,
   keymap = KEYMAP,
   networkColors,
   themeRegistry = BUILTIN_REGISTRY,
@@ -579,6 +582,15 @@ export function App({
       }
       if (key.sequence === 'r') {
         store.dispatch({ type: 'overlay/opened', overlay: 'emojiPicker' })
+        return
+      }
+      if (key.sequence === 'y') {
+        const text = htmlToPlainText(selectSelectedMessage(s)?.text ?? '').trim()
+        if (text.length === 0) {
+          store.dispatch({ type: 'notice/shown', message: 'Nothing to copy on this message.' })
+        } else {
+          onYank?.(text)
+        }
         return
       }
       if (key.sequence === 'e') {
