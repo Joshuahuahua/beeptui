@@ -152,7 +152,7 @@ describe('selectNetworkRail', () => {
 })
 
 describe('selectTotalUnread', () => {
-  test('sums unread across chats, excluding archived', () => {
+  test('sums unread across chats, excluding archived and muted', () => {
     const s = run([
       {
         type: 'chats/loaded',
@@ -161,6 +161,7 @@ describe('selectTotalUnread', () => {
           chat('b', { unreadCount: 0 }),
           chat('c', { unreadCount: 5 }),
           chat('d', { unreadCount: 9, isArchived: true }), // archived → excluded
+          chat('e', { unreadCount: 7, isMuted: true }), // muted → excluded
         ],
       },
     ])
