@@ -226,7 +226,7 @@ describe('media messages that arrive with no attachment metadata', () => {
 
   test('a reply carrying only an image keeps its marker and gains a body', () => {
     const m = message({ kind: 'IMAGE', replyToId: 'm0', isSender: true, isSeen: true })
-    expect(bodyText(layOutMessage(m, 80).rows)).toEqual(['↩ [image] ✓✓'])
+    expect(bodyText(layOutMessage(m, 80).rows)).toEqual(['↩ [image]'])
   })
 
   test('a text message with no text still says (no content), not a media label', () => {
@@ -319,7 +319,7 @@ describe('inline image blocks', () => {
       attachments: [img()],
       reactions: [{ key: '👍', count: 2, isEmoji: true }],
     })
-    expect(bodyText(layOutMessage(m, 80).rows)).toEqual(['👍×2 ✓✓'])
+    expect(bodyText(layOutMessage(m, 80).rows)).toEqual(['👍×2'])
   })
 
   test('the separator still trails the block, and heights count image rows', () => {

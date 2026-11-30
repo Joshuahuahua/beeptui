@@ -16,6 +16,7 @@ import {
   formatTime,
   isImageAttachment,
   messageStatusMarker,
+  readReceiptMarker,
 } from '@/state/message-format.ts'
 import {
   hasHtml,
@@ -281,7 +282,13 @@ export function layOutMessage(
   options: LayoutOptions = {}
 ): MessageLayout {
   const sender = message.senderName ?? (message.isSender ? 'You' : message.senderId)
-  const rows: LayoutRow[] = [{ kind: 'header', sender, time: formatTime(message.timestamp) }]
+  const rows: LayoutRow[] = [
+    {
+      kind: 'header',
+      sender,
+      time: [formatTime(message.timestamp), readReceiptMarker(message)].filter(Boolean).join(' '),
+    },
+  ]
 
   const blocks = imageBlockAttachments(message)
   for (const line of sourceLines(message)) {

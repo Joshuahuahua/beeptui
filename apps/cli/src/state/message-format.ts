@@ -33,11 +33,16 @@ export function attachmentLabel(attachment: AttachmentSummary): string {
   return attachment.fileSize !== undefined ? `${name} · ${formatSize(attachment.fileSize)}` : name
 }
 
-/** The trailing status glyph for a message (`⚠ failed`, `…`, `✓✓`), or ''.
+/** The trailing status glyph for a message (`⚠ failed`, `…`), or ''.
  *  Appended after the body by the message layout. */
 export function messageStatusMarker(message: MessageEntity): string {
   if (message.status === 'failed') return ' ⚠ failed'
   if (message.status === 'pending') return ' …'
-  if (message.isSender && message.isSeen === true) return ' ✓✓'
   return ''
+}
+
+/** The read-receipt glyph shown beside the header timestamp, or ''.
+ *  Only on our own messages that a receipt reports as seen. */
+export function readReceiptMarker(message: MessageEntity): string {
+  return message.isSender && message.isSeen === true ? '✓✓' : ''
 }

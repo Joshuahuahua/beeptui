@@ -4,6 +4,7 @@ import {
   formatSize,
   formatTime,
   messageStatusMarker,
+  readReceiptMarker,
 } from '@/state/message-format.ts'
 import type { MessageEntity } from '@/state/types.ts'
 
@@ -57,11 +58,11 @@ describe('messageStatusMarker', () => {
   })
 
   test('shows a ✓✓ read receipt on our own seen messages, not on inbound or unseen', () => {
-    expect(messageStatusMarker(message({ isSender: true, isSeen: true }))).toContain('✓✓')
+    expect(readReceiptMarker(message({ isSender: true, isSeen: true }))).toContain('✓✓')
     // Not on an inbound message, even if flagged seen.
-    expect(messageStatusMarker(message({ isSender: false, isSeen: true }))).not.toContain('✓✓')
+    expect(readReceiptMarker(message({ isSender: false, isSeen: true }))).not.toContain('✓✓')
     // Not on our own message that isn't seen yet.
-    expect(messageStatusMarker(message({ isSender: true }))).not.toContain('✓✓')
+    expect(readReceiptMarker(message({ isSender: true }))).not.toContain('✓✓')
   })
 
   test('an ordinary sent message gets no marker', () => {
