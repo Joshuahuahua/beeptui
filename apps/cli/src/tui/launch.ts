@@ -118,7 +118,20 @@ export async function launch(
     download: (id) => gateway.downloadAttachment(id),
   })
 
-  const renderer = await createCliRenderer()
+  let watch: WatchHandle | null = null
+  // Every exit path (q, Ctrl+C, SIGINT/SIGTERM) ends in `renderer.destroy()`, which then runs
+  // this. Cleanup must live here: Ctrl+C only destroys the renderer, so anything left running
+  // (the watch socket's reconnect timers) would keep the process alive after the UI is gone.
+  let cleanedUp = false
+  const cleanup = () => {
+    if (cleanedUp) return
+    cleanedUp = true
+    persistence?.flush() // save the last debounce window before exiting
+    statusWriter?.restore() // hand the tmux window name back before exiting
+    watch?.close()
+    process.exit(0)
+  }
+  const renderer = await createCliRenderer({ onDestroy: cleanup })
   // Resolve the `system` theme against the terminal's light/dark mode (OpenTUI
   // owns the OSC query). Done before the first render so the initial paint is
   // already correct; a timeout/failure keeps the dark fallback. Runtime cycling
@@ -129,13 +142,8 @@ export async function launch(
   } catch {
     themeRegistry.set('system', systemThemeForMode(null))
   }
-  let watch: WatchHandle | null = null
   const onQuit = () => {
-    persistence?.flush() // save the last debounce window before exiting
-    statusWriter?.restore() // hand the tmux window name back before exiting
-    watch?.close()
     renderer.destroy()
-    process.exit(0)
   }
   const onRefresh = () => {
     void refreshChats(gateway, store.dispatch)
