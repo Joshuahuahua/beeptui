@@ -43,6 +43,10 @@ export const MIGRATIONS: Migration[] = [
        )`
     )
   },
+  // v2 — remember the theme picked in the TUI (null = never chosen, follow config).
+  (db) => {
+    db.run(`ALTER TABLE view_state ADD COLUMN theme_name TEXT`)
+  },
 ]
 
 /** The schema version the current code expects. */

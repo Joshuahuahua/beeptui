@@ -54,6 +54,14 @@ export function attachPersistence(
     app.dispatch({ type: 'chat/selected', chatId: view.lastSelectedChatId })
   }
 
+  // A theme picked in the TUI beats the config's `theme.name`, so restore it. Only a
+  // user-driven change is ever written back (see `themeTouched`), so an untouched
+  // session keeps following the config.
+  const savedTheme = ui.getThemeName()
+  if (savedTheme !== null) app.dispatch({ type: 'theme/selected', name: savedTheme })
+  let lastTheme = app.getState().themeName
+  let themeTouched = false
+
   // ── Persist (write-through) ───────────────────────────────────────────────
   // Deliberately a full rewrite of drafts + view state + chat cache on each
   // (debounced) run: at UI-store scale that is cheaper than diffing, and it
@@ -67,6 +75,8 @@ export function attachPersistence(
     for (const chatId of Object.keys(persisted)) {
       if (!(chatId in state.drafts)) ui.setDraft(chatId, '')
     }
+
+    if (themeTouched) ui.setThemeName(state.themeName)
 
     ui.setViewState({
       lastSelectedChatId: state.selectedChatId,
@@ -95,7 +105,14 @@ export function attachPersistence(
     persist()
   }
 
-  const unsubscribe = app.subscribe(schedule)
+  const unsubscribe = app.subscribe(() => {
+    const name = app.getState().themeName
+    if (name !== lastTheme) {
+      lastTheme = name
+      themeTouched = true
+    }
+    schedule()
+  })
 
   return {
     flush,

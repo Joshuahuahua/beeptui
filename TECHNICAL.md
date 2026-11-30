@@ -266,7 +266,7 @@ Tests inject an in-memory `SecretStore`; never touch the real keychain in tests.
 
 Path: `$XDG_STATE_HOME/beeptui/ui.db` (`:memory:` allowed for tests).
 Holds only non-authoritative state: tables `drafts(chat_id, text, updated_at)`,
-`view_state(id=1, last_selected_chat_id, scroll_anchor_message_id)`,
+`view_state(id=1, last_selected_chat_id, scroll_anchor_message_id, theme_name)`,
 `chat_cache(id, account_id, network, title, type, unread_count, is_archived, is_muted,
 last_activity)`, plus `schema_meta(version)`.
 No message bodies, no tokens.
@@ -314,6 +314,7 @@ Built-ins: `system` (dark/light via terminal mode, `systemThemeForMode`), `defau
 (`BUILTIN_THEMES`).
 User themes: partial JSON files in `<config dir>/themes/`; missing tokens inherit `DEFAULT_THEME`;
 values must be hex (`parseThemeFile`, `TOKEN_KEYS` in `resolve.ts`).
+A theme picked in the TUI (picker or `t`) is saved to `view_state.theme_name` and beats `theme.name` in config on the next launch; an untouched session keeps following config.
 Components call `useTheme()` (`context.tsx`); never hardcode hex.
 Per-network accent colors come from `theme.networkColors`.
 

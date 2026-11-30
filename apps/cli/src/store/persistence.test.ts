@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { openUiStore } from '@/store/store.ts'
 import { attachPersistence } from '@/store/persistence.ts'
 import { createStore } from '@/state/store.ts'
+import { initialState } from '@/state/types.ts'
 import type { ChatSummary } from '@/beeper/types.ts'
 
 let counter = 0
@@ -122,6 +123,48 @@ describe('write-through', () => {
     handle.flush()
     expect(sawSend).toBe(false)
     handle.detach()
+    ui.close()
+  })
+})
+
+describe('theme persistence', () => {
+  test('a theme picked in the TUI is restored on the next launch', () => {
+    const path = tempPath()
+    const ui = openUiStore({ path })
+    const app = createStore()
+    const handle = attachPersistence(ui, app)
+    app.dispatch({ type: 'theme/selected', name: 'dracula' })
+    handle.flush()
+    ui.close()
+
+    const ui2 = openUiStore({ path })
+    const app2 = createStore()
+    attachPersistence(ui2, app2)
+    expect(app2.getState().themeName).toBe('dracula')
+    ui2.close()
+  })
+
+  test('an untouched session never writes the config theme over a saved choice', () => {
+    const path = tempPath()
+    const seed = openUiStore({ path })
+    seed.setThemeName('dracula')
+    seed.close()
+
+    const ui = openUiStore({ path })
+    const app = createStore()
+    const handle = attachPersistence(ui, app)
+    handle.flush()
+    expect(ui.getThemeName()).toBe('dracula')
+    ui.close()
+  })
+
+  test('with nothing chosen, nothing is stored and config wins', () => {
+    const ui = openUiStore({ path: tempPath() })
+    const app = createStore({ ...initialState, themeName: 'from-config' })
+    const handle = attachPersistence(ui, app)
+    handle.flush()
+    expect(ui.getThemeName()).toBeNull()
+    expect(app.getState().themeName).toBe('from-config')
     ui.close()
   })
 })

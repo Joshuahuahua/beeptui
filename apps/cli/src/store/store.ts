@@ -22,6 +22,9 @@ export interface UiStore {
   setDraft(chatId: string, text: string): void
   getViewState(): ViewState
   setViewState(view: ViewState): void
+  /** The theme the user last picked in the TUI, or null if they never have. */
+  getThemeName(): string | null
+  setThemeName(name: string): void
   /** Cached chat summaries for a fast inbox paint before the first live fetch. */
   getCachedChats(): ChatSummary[]
   /** Write-through the current chat summaries into the cache. */
@@ -111,6 +114,20 @@ export function openUiStore(options: OpenOptions = {}): UiStore {
            last_selected_chat_id = excluded.last_selected_chat_id,
            scroll_anchor_message_id = excluded.scroll_anchor_message_id`
       ).run(view.lastSelectedChatId, view.scrollAnchorMessageId)
+    },
+
+    getThemeName() {
+      const row = db.query(`SELECT theme_name FROM view_state WHERE id = 1`).get() as {
+        theme_name: string | null
+      } | null
+      return row?.theme_name ?? null
+    },
+
+    setThemeName(name) {
+      db.query(
+        `INSERT INTO view_state (id, theme_name) VALUES (1, ?)
+         ON CONFLICT(id) DO UPDATE SET theme_name = excluded.theme_name`
+      ).run(name)
     },
 
     getCachedChats() {
