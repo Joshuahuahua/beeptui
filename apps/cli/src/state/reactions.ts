@@ -7,7 +7,7 @@ import type { AttachmentSummary } from '@/beeper/types.ts'
  */
 
 /** Quick reactions offered by the emoji picker, in display order. */
-export const QUICK_REACTIONS: readonly string[] = ['👍', '❤️', '😂', '😮', '😢', '🙏']
+export const QUICK_REACTIONS: readonly string[] = ['💛', '😆', '💀', '😮', '😂', '😢']
 
 /** An action offered by the conversation action menu (the ENTER "dropdown"). */
 export interface ConversationAction {
