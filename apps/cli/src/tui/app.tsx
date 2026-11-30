@@ -759,6 +759,7 @@ export function App({
                   density={state.density}
                   loadingOlder={pendingOlder !== null}
                   replyToId={state.replyTo}
+                  unreadAnchorId={state.unreadAnchor}
                   previewCache={previewCache}
                 />
                 {composePane}
@@ -787,6 +788,7 @@ export function App({
                   density={state.density}
                   loadingOlder={pendingOlder !== null}
                   replyToId={state.replyTo}
+                  unreadAnchorId={state.unreadAnchor}
                   previewCache={previewCache}
                 />
                 {composePane}

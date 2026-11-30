@@ -13,6 +13,7 @@ import type { AttachmentSummary, MessageKind } from '@/beeper/types.ts'
 import type { MessageEntity } from '@/state/types.ts'
 import {
   attachmentLabel,
+  dayKey,
   formatTime,
   isImageAttachment,
   messageStatusMarker,
@@ -32,6 +33,10 @@ export type LayoutRow =
   | { kind: 'header'; sender: string; time: string }
   | { kind: 'body'; runs: StyledRun[] }
   | { kind: 'blank' }
+  /** A day boundary (`day` is a local `YYYY-MM-DD`; the view words it) or the
+   *  first-unread marker. Part of the following message's block. */
+  | { kind: 'divider'; tone: 'date'; day: string }
+  | { kind: 'divider'; tone: 'unread' }
   | {
       kind: 'image'
       /** Download id (`assets.download`) — a block only exists when it has one. */
@@ -69,6 +74,8 @@ export interface LayoutOptions {
   separator?: boolean
   /** Draw the read receipt on this message. Defaults to true. */
   showReceipt?: boolean
+  /** The first message you had not read; an Unread divider goes above it. */
+  unreadAnchorId?: string | null
 }
 
 /** A grapheme carrying the style it inherited, so wrapping can cut anywhere
@@ -343,12 +350,29 @@ export function layOutMessages(
   const separator = options.separator !== false
   // Only the most recent seen message of ours carries the receipt.
   const receiptAt = messages.findLastIndex((message) => readReceiptMarker(message) !== '')
-  return messages.map((message, i) =>
-    layOutMessage(message, width, {
+  return messages.map((message, i) => {
+    const layout = layOutMessage(message, width, {
       separator: separator && i < messages.length - 1,
       showReceipt: i === receiptAt,
     })
-  )
+    const dividers: LayoutRow[] = []
+    // A day divider marks a *change* of day, so a chat that sits entirely on one
+    // day gets none; the oldest loaded message has nothing before it to differ from.
+    const previous = messages[i - 1]
+    const day = dayKey(message.timestamp)
+    if (previous !== undefined && day !== '' && day !== dayKey(previous.timestamp)) {
+      dividers.push({ kind: 'divider', tone: 'date', day })
+    }
+    if (options.unreadAnchorId !== undefined && message.id === options.unreadAnchorId) {
+      dividers.push({ kind: 'divider', tone: 'unread' })
+    }
+    if (dividers.length === 0) return layout
+    // Comfortable density gives each divider a blank row of relief below it
+    // (the separator above already comes from the previous message); compact
+    // drops the blanks around dividers.
+    const rows = dividers.flatMap((d): LayoutRow[] => (separator ? [d, { kind: 'blank' }] : [d]))
+    return { ...layout, rows: [...rows, ...layout.rows] }
+  })
 }
 
 /** Total rows a laid-out run occupies. */

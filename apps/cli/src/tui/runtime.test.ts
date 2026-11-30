@@ -200,6 +200,37 @@ describe('openChat', () => {
     ])
   })
 
+  test('pages back until the first unread message is loaded, then anchors the divider', async () => {
+    const mk = (id: string, sortKey: string, isUnread: boolean): MessageSummary => ({
+      id,
+      chatId: 'c1',
+      accountId: 'a',
+      senderId: 'x',
+      timestamp: '2026-07-30T09:00:00.000Z',
+      sortKey,
+      isSender: false,
+      isUnread,
+    })
+    const pages: MessageHistoryPage[] = [
+      { messages: [mk('m3', '3', true), mk('m2', '2', true)], hasMore: true, cursor: 'P2' },
+      { messages: [mk('m1', '1', true), mk('m0', '0', false)], hasMore: false, cursor: null },
+    ]
+    let call = 0
+    let state = initialState
+    const dispatch = (e: AppEvent): void => {
+      state = reduce(state, e)
+    }
+    await openChat(
+      gateway({ listMessages: async () => pages[call++]! }),
+      dispatch,
+      'c1',
+      () => state
+    )
+    expect(call).toBe(2)
+    expect(state.unreadAnchor).toBe('m1')
+    expect(state.selectedMessageId).toBe('m1')
+  })
+
   test('still selects + focuses even if the message load fails', async () => {
     const { dispatch, events } = capture()
     await openChat(

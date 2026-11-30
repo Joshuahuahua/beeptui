@@ -48,3 +48,30 @@ export function messageStatusMarker(message: MessageEntity): string {
 export function readReceiptMarker(message: MessageEntity): string {
   return message.isSender && message.isSeen === true ? '✓✓' : ''
 }
+
+/** Local calendar day of an ISO timestamp as `YYYY-MM-DD`, or '' if unparseable. */
+export function dayKey(timestamp: string): string {
+  const date = new Date(timestamp)
+  if (Number.isNaN(date.getTime())) return ''
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
+/** Divider label for a local day key: Today, Yesterday, or e.g. `Mon 3 Aug`
+ *  (with the year when it is not the current one). `now` is injected so the
+ *  label is testable and the layout itself never reads the clock. */
+export function formatDayLabel(day: string, now: Date): string {
+  const [y, m, d] = day.split('-').map(Number)
+  if (y === undefined || m === undefined || d === undefined) return ''
+  const date = new Date(y, m - 1, d)
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const days = Math.round((today.getTime() - date.getTime()) / 86_400_000)
+  if (days === 0) return 'Today'
+  if (days === 1) return 'Yesterday'
+  const label = date.toLocaleDateString('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  })
+  return y === now.getFullYear() ? label : `${label} ${y}`
+}

@@ -45,7 +45,7 @@ function seededStore(): Store {
 
 const noop = () => {}
 
-async function renderApp(store: Store, over: Partial<AppProps> = {}) {
+async function renderApp(store: Store, over: Partial<AppProps> = {}, height = 24) {
   const props: AppProps = {
     store,
     onQuit: noop,
@@ -63,7 +63,7 @@ async function renderApp(store: Store, over: Partial<AppProps> = {}) {
     onReact: noop,
     ...over,
   }
-  return testRender(<App {...props} />, { width: 100, height: 24 })
+  return testRender(<App {...props} />, { width: 100, height })
 }
 
 /** Store with a chat open and the conversation focused. */
@@ -531,7 +531,8 @@ describe('App shell', () => {
 
     test('? opens the help overlay listing bindings generated from the keymap', async () => {
       const store = seededStore()
-      const { renderOnce, captureCharFrame, mockInput } = await renderApp(store)
+      // Tall enough for every help group; the keymap keeps growing.
+      const { renderOnce, captureCharFrame, mockInput } = await renderApp(store, {}, 40)
       await renderOnce()
       await mockInput.pressKey('?')
       expect(store.getState().overlay).toBe('help')

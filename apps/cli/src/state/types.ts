@@ -142,6 +142,9 @@ export interface AppState {
    *  When set, the compose box shows the quoted reply context. Cleared on chat
    *  change, on send, and on cancel. */
   replyTo: string | null
+  /** The first message you had not read in the active chat, captured on open so
+   *  the Unread divider stays put while you read. Cleared on chat change. */
+  unreadAnchor: string | null
   /** Id of your own message being edited (its text is loaded into compose), or null. */
   editing: string | null
   /** Which pane the keyboard drives. */
@@ -216,6 +219,7 @@ export const initialState: AppState = {
   selectedChatId: null,
   selectedMessageId: null,
   replyTo: null,
+  unreadAnchor: null,
   editing: null,
   focus: 'inbox',
   conversationOffset: 0,
@@ -273,6 +277,7 @@ export type AppEvent =
   | { type: 'messageSelection/cleared' }
   | { type: 'reply/started'; messageId: string }
   | { type: 'reply/cancelled' }
+  | { type: 'unreadAnchor/set'; chatId: string; messageId: string }
   | { type: 'edit/started'; messageId: string }
   | { type: 'edit/cancelled' }
   | { type: 'message/edited'; chatId: string; messageId: string; text: string }

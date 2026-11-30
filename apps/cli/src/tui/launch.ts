@@ -155,7 +155,7 @@ export async function launch(
     void refreshChats(gateway, store.dispatch)
   }
   const onOpenChat = (chatId: string) => {
-    void openChat(gateway, store.dispatch, chatId)
+    void openChat(gateway, store.dispatch, chatId, store.getState)
   }
   const onLoadOlder = (chatId: string, cursor: string) => {
     void loadOlderMessages(gateway, store.dispatch, chatId, cursor)
@@ -256,7 +256,7 @@ export async function launch(
     // through the reducer exactly like watch events. (No watch socket runs in
     // demo — token is undefined.)
     if (scenario !== null) {
-      void openChat(gateway, store.dispatch, scenario.openChatId).then(() => {
+      void openChat(gateway, store.dispatch, scenario.openChatId, store.getState).then(() => {
         runDemoScenario(scenario, store.dispatch)
       })
     }

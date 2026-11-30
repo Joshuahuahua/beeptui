@@ -16,6 +16,7 @@ import type { WatchEvent } from '@/beeper/watch-protocol.ts'
 import type { WatchStatus } from '@/beeper/watch.ts'
 import type { AppEvent, AppState, ConnectionState, PendingImage } from '@/state/types.ts'
 import { selectInboxRows, selectSelectedMessage } from '@/state/selectors.ts'
+import { findUnreadAnchor } from '@/state/unread.ts'
 import { checkCapability } from '@/state/capabilities.ts'
 import type { MuteOption } from '@/state/mute.ts'
 import { localSearchMessages, toHit } from '@/tui/message-search.ts'
@@ -119,7 +120,8 @@ export async function refreshChats(gateway: Gateway, dispatch: Dispatch): Promis
 export async function openChat(
   gateway: Gateway,
   dispatch: Dispatch,
-  chatId: string
+  chatId: string,
+  getState?: () => AppState
 ): Promise<void> {
   dispatch({ type: 'chat/selected', chatId })
   dispatch({ type: 'focus/changed', focus: 'conversation' })
@@ -133,9 +135,44 @@ export async function openChat(
       hasMoreOlder: page.hasMore,
       olderCursor: page.cursor,
     })
+    if (getState !== undefined) await anchorFirstUnread(gateway, dispatch, getState, chatId)
   } catch (err) {
     const error = normalizeError(err)
     dispatch({ type: 'error/raised', kind: error.kind, message: error.message })
+  }
+}
+
+/** Most extra pages fetched hunting for the first unread message, so a chat with
+ *  a huge backlog cannot pull unbounded history into memory. */
+export const MAX_UNREAD_PAGES = 10
+
+/** Find the first message you had not read, paging back while it is not yet
+ *  loaded, then anchor the Unread divider there. Read-only: it fetches history
+ *  and never marks anything read. */
+async function anchorFirstUnread(
+  gateway: Gateway,
+  dispatch: Dispatch,
+  getState: () => AppState,
+  chatId: string
+): Promise<void> {
+  for (let pages = 0; ; pages += 1) {
+    const window = getState().messagesByChat[chatId]
+    const { anchorId, needsOlder } = findUnreadAnchor(window)
+    const cursor = window?.olderCursor ?? null
+    if (needsOlder && cursor !== null && pages < MAX_UNREAD_PAGES) {
+      const older = await gateway.listMessages(chatId, { cursor })
+      dispatch({
+        type: 'messages/loaded',
+        chatId,
+        messages: older.messages,
+        page: 'older',
+        hasMoreOlder: older.hasMore,
+        olderCursor: older.cursor,
+      })
+      continue
+    }
+    if (anchorId !== null) dispatch({ type: 'unreadAnchor/set', chatId, messageId: anchorId })
+    return
   }
 }
 

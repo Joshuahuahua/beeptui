@@ -19,6 +19,8 @@ import { ConversationActionMenu } from '@/tui/components/ConversationActionMenu.
 import { EmojiPicker } from '@/tui/components/EmojiPicker.tsx'
 import { EmojiSearch } from '@/tui/components/EmojiSearch.tsx'
 import { conversationActionsFor, type ConversationAction } from '@/state/reactions.ts'
+import { formatDayLabel } from '@/state/message-format.ts'
+import { displayWidth } from '@/state/text-width.ts'
 import { useTheme } from '@/tui/theme/context.tsx'
 import type { Theme } from '@/tui/theme/theme.ts'
 
@@ -51,6 +53,8 @@ export interface ConversationViewProps {
    *  are, this is what the reply targets, and they are rarely the same message
    *  because starting a reply moves focus to compose. */
   replyToId?: string | null
+  /** The first-unread message the Unread divider sits above, if any. */
+  unreadAnchorId?: string | null
   /** Inline image thumbnails; null (tests, doctor) keeps text placeholders. */
   previewCache?: ImagePreviewCache | null
 }
@@ -87,6 +91,25 @@ function renderRun(run: StyledRun, key: number): ReactNode {
   return <Fragment key={key}>{node}</Fragment>
 }
 
+/** `─── Today ───` / `─── Unread ───`, centred across the content column. */
+function Divider({
+  row,
+  blockCols,
+  now,
+}: {
+  row: Extract<LayoutRow, { kind: 'divider' }>
+  blockCols: number
+  now: Date
+}) {
+  const theme = useTheme()
+  const label = row.tone === 'unread' ? 'Unread' : formatDayLabel(row.day, now)
+  const text = ` ${label} `
+  const rule = Math.max(2, blockCols - displayWidth(text))
+  const left = Math.floor(rule / 2)
+  const line = `${'─'.repeat(left)}${text}${'─'.repeat(rule - left)}`
+  return <text style={{ fg: row.tone === 'unread' ? theme.accent : theme.muted }}>{line}</text>
+}
+
 /** One laid-out row, drawn inside the content column so that every line —
  *  header, body, wrapped continuation — starts at the same column. */
 function RowContent({
@@ -94,13 +117,16 @@ function RowContent({
   style,
   cache,
   blockCols,
+  now,
 }: {
   row: LayoutRow
   style: { fg?: string }
   cache: ImagePreviewCache | null
   blockCols: number
+  now: Date
 }) {
   if (row.kind === 'blank') return <text> </text>
+  if (row.kind === 'divider') return <Divider row={row} blockCols={blockCols} now={now} />
   if (row.kind === 'body') {
     return <text style={style}>{row.runs.map((run, i) => renderRun(run, i))}</text>
   }
@@ -162,6 +188,7 @@ export const ConversationView = memo(function ConversationView({
   loadingOlder = false,
   replyToId = null,
   previewCache = null,
+  unreadAnchorId = null,
 }: ConversationViewProps) {
   const theme = useTheme()
   const { height, width } = useTerminalDimensions()
@@ -198,7 +225,11 @@ export const ConversationView = memo(function ConversationView({
 
   const capacity = capacityOverride ?? conversationCapacity(height, density)
   const contentWidth = widthOverride ?? conversationContentWidth(width, density)
-  const layouts = layOutMessages(messages, contentWidth, { separator: density !== 'compact' })
+  const layouts = layOutMessages(messages, contentWidth, {
+    separator: density !== 'compact',
+    unreadAnchorId,
+  })
+  const now = new Date()
   const total = totalRows(layouts)
   const visible = visibleRows(layouts, capacity, scrollOffset)
 
@@ -257,7 +288,7 @@ export const ConversationView = memo(function ConversationView({
             const style = rowStyle(byId.get(vr.messageId), selected, theme)
             // The separator belongs to the message above it but not to its
             // block — tinting it would run the highlight a row too far.
-            const tinted = selected && vr.row.kind !== 'blank'
+            const tinted = selected && vr.row.kind !== 'blank' && vr.row.kind !== 'divider'
             // A `›` caret marks the message cursor, mirroring the Net/Chats
             // rails. It lives in its own column rather than in the text, so
             // wrapped lines stay aligned under the sender name.
@@ -273,7 +304,11 @@ export const ConversationView = memo(function ConversationView({
               >
                 <box style={{ width: CARET_GUTTER, flexShrink: 0 }}>
                   <text style={replying ? { fg: theme.accent } : style}>
-                    {selected && vr.first ? '›' : replying && vr.row.kind !== 'blank' ? '┃' : ' '}
+                    {selected && vr.first
+                      ? '›'
+                      : replying && vr.row.kind !== 'blank' && vr.row.kind !== 'divider'
+                        ? '┃'
+                        : ' '}
                   </text>
                 </box>
                 <box style={{ flexGrow: 1, flexDirection: 'column' }}>
@@ -282,6 +317,7 @@ export const ConversationView = memo(function ConversationView({
                     style={style}
                     cache={previewCache}
                     blockCols={contentWidth}
+                    now={now}
                   />
                 </box>
               </box>

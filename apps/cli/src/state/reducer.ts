@@ -65,6 +65,7 @@ function activeLayouts(state: AppState): MessageLayout[] {
     conversationContentWidth(state.viewportCols, state.density),
     {
       separator: state.density !== 'compact',
+      unreadAnchorId: state.unreadAnchor,
     }
   )
 }
@@ -399,6 +400,7 @@ export function reduce(state: AppState, event: AppEvent): AppState {
         selectedChatId: event.chatId,
         selectedMessageId: null,
         replyTo: null,
+        unreadAnchor: null,
         editing: null,
         conversationOffset: 0,
         newMessagesBelow: false,
@@ -453,6 +455,18 @@ export function reduce(state: AppState, event: AppEvent): AppState {
 
     case 'reply/cancelled':
       return { ...state, replyTo: null }
+
+    case 'unreadAnchor/set': {
+      if (event.chatId !== state.selectedChatId) return state
+      const anchored = { ...state, unreadAnchor: event.messageId }
+      // Opening an unread chat lands on the first unread message, not the newest.
+      if (state.focus !== 'conversation') return anchored
+      return {
+        ...anchored,
+        selectedMessageId: event.messageId,
+        ...scrollForSelection(anchored, event.messageId),
+      }
+    }
 
     case 'edit/started':
       // Editing and replying are exclusive; the caller moves focus to compose.

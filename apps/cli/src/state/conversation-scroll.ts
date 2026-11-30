@@ -86,7 +86,8 @@ export function messageRowStart(layouts: readonly MessageLayout[], messageId: st
 export interface VisibleRow {
   row: LayoutRow
   messageId: string
-  /** True on the message's first row — where the caret and highlight begin. */
+  /** True on the message's header row — where the caret begins. (Dividers can
+   *  sit above it within the block.) */
   first: boolean
 }
 
@@ -109,7 +110,8 @@ export function visibleRows(
       if (index < start) continue
       if (index >= end) return out
       const row = layout.rows[i]
-      if (row !== undefined) out.push({ row, messageId: layout.messageId, first: i === 0 })
+      if (row !== undefined)
+        out.push({ row, messageId: layout.messageId, first: row.kind === 'header' })
     }
   }
   return out
