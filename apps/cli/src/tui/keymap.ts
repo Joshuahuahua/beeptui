@@ -55,8 +55,8 @@ export const KEYMAP: readonly Binding[] = [
     context: 'inbox',
   },
   {
-    keys: ['return', 'enter'],
-    display: '⏎',
+    keys: ['return', 'enter', 'l'],
+    display: '⏎ / l',
     command: 'open',
     description: 'Open chat',
     context: 'inbox',

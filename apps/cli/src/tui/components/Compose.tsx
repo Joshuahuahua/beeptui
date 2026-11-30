@@ -72,6 +72,12 @@ export function Compose({
       })
       return
     }
+    if (key.ctrl === true && key.name === 'c') {
+      // Ctrl+C clears the draft; it never quits from here.
+      commit({ text: '', cursor: 0 })
+      onEdit('')
+      return
+    }
     const { text, cursor } = ref.current
     const result = applyComposeKey(text, cursor, {
       name: key.name,

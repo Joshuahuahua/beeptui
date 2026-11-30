@@ -356,6 +356,22 @@ describe('App shell', () => {
       expect(store.getState().drafts.c1).toBe('hiq')
     })
 
+    test('Ctrl+C in compose clears the draft and does not quit; outside compose it quits', async () => {
+      const store = openChatStore()
+      let quit = 0
+      const { renderOnce, mockInput } = await renderApp(store, { onQuit: () => quit++ })
+      await renderOnce()
+      await mockInput.pressKey('TAB')
+      await mockInput.pressKeys(['h', 'i'])
+      await mockInput.pressKey('c', { ctrl: true })
+      expect(store.getState().drafts.c1 ?? '').toBe('')
+      expect(store.getState().focus).toBe('compose')
+      expect(quit).toBe(0)
+      store.dispatch({ type: 'focus/changed', focus: 'conversation' })
+      await mockInput.pressKey('c', { ctrl: true })
+      expect(quit).toBe(1)
+    })
+
     test('status-bar hints only advertise keys that fire: compose hides the global shortcuts', async () => {
       const store = openChatStore()
       const { renderOnce, captureCharFrame, mockInput } = await renderApp(store)
@@ -595,6 +611,18 @@ describe('App shell', () => {
       await mockInput.pressKey('U', { shift: true })
       expect(store.getState().filter.unreadOnly).toBe(true)
     })
+  })
+
+  test('l in the chat list opens the chat like Enter', async () => {
+    const store = seededStore()
+    const opened: string[] = []
+    const { renderOnce, mockInput } = await renderApp(store, {
+      onOpenChat: (id) => opened.push(id),
+    })
+    await renderOnce()
+    store.dispatch({ type: 'focus/changed', focus: 'inbox' })
+    await mockInput.pressKey('l')
+    expect(opened.length).toBe(1)
   })
 
   test('q triggers the quit callback from either pane', async () => {

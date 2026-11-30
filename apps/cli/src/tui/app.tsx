@@ -192,6 +192,13 @@ export function App({
   useKeyboard((key) => {
     // Read live state (the closure's `state` can be stale under fast input).
     const s = store.getState()
+
+    // The renderer no longer exits on Ctrl+C (see launch.ts), so quit here. In the
+    // compose box Ctrl+C only clears the draft (handled by Compose), never quits.
+    if (key.ctrl === true && key.name === 'c') {
+      if (s.focus !== 'compose' || s.overlay !== 'none') onQuit()
+      return
+    }
     const currentRows = selectInboxRows(s)
 
     /** Begin a reply on `messageId`. Shared by `r` and the action menu so the
@@ -475,7 +482,7 @@ export function App({
         case 'bottom':
           store.dispatch({ type: 'chat/selected', chatId: edgeSelection(currentRows, 'bottom') })
           break
-        case 'open':
+        case 'open': // ⏎ or l
           if (s.selectedChatId !== null) onOpenChat(s.selectedChatId)
           break
         case 'refresh':

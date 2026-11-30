@@ -133,7 +133,7 @@ export async function launch(
     watch?.close()
     process.exit(0)
   }
-  const renderer = await createCliRenderer({ onDestroy: cleanup })
+  const renderer = await createCliRenderer({ onDestroy: cleanup, exitOnCtrlC: false })
   // Resolve the `system` theme against the terminal's light/dark mode (OpenTUI
   // owns the OSC query). Done before the first render so the initial paint is
   // already correct; a timeout/failure keeps the dark fallback. Runtime cycling
