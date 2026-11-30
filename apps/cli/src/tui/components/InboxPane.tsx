@@ -4,6 +4,7 @@ import type { InboxRow } from '@/state/selectors.ts'
 import type { Density } from '@/state/types.ts'
 import { useTheme } from '@/tui/theme/context.tsx'
 import { CHAT_RAIL_WIDTH } from '@/state/conversation-scroll.ts'
+import { inboxCapacity, inboxWindow } from '@/state/inbox-window.ts'
 
 /** Truncate `text` to `max` columns, marking the cut with a single-column `…`.
  *  Keeps chat names on one line (clip, not wrap). Uses string length as a width
@@ -85,11 +86,15 @@ export const InboxPane = memo(function InboxPane({
   density = 'comfortable',
 }: InboxPaneProps) {
   const theme = useTheme()
-  const { width } = useTerminalDimensions()
+  const { width, height } = useTerminalDimensions()
   const pad = density === 'compact' ? 0 : 1
   // Columns available for a row's text (pane width minus border + padding). The
   // grow pane fills the terminal; the rail is fixed.
   const contentWidth = Math.max(1, (grow ? width : RAIL_WIDTH) - 2 - 2 * pad)
+  // Draw only the rows that fit, following the selection: an unbounded list spills out of the
+  // box over the status bar and the selection can scroll out of sight.
+  const selectedIndex = rows.findIndex((row) => row.isSelected)
+  const { start, end } = inboxWindow(rows.length, selectedIndex, inboxCapacity(height, pad))
   return (
     <box
       title={focused ? 'Chats ●' : 'Chats'}
@@ -97,21 +102,29 @@ export const InboxPane = memo(function InboxPane({
       borderColor={focused ? theme.borderFocused : theme.border}
       style={
         grow
-          ? { flexGrow: 1, flexDirection: 'column', padding: pad }
-          : { width: RAIL_WIDTH, flexShrink: 0, flexDirection: 'column', padding: pad }
+          ? { flexGrow: 1, flexDirection: 'column', padding: pad, overflow: 'hidden' }
+          : {
+              width: RAIL_WIDTH,
+              flexShrink: 0,
+              flexDirection: 'column',
+              padding: pad,
+              overflow: 'hidden',
+            }
       }
     >
       {rows.length === 0 ? (
         <text>No chats to show.</text>
       ) : (
-        rows.map((row) => (
-          <InboxRowView
-            key={row.id}
-            row={row}
-            networkColors={networkColors}
-            contentWidth={contentWidth}
-          />
-        ))
+        rows
+          .slice(start, end)
+          .map((row) => (
+            <InboxRowView
+              key={row.id}
+              row={row}
+              networkColors={networkColors}
+              contentWidth={contentWidth}
+            />
+          ))
       )}
     </box>
   )

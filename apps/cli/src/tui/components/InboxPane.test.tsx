@@ -75,6 +75,29 @@ describe('InboxPane', () => {
   })
 })
 
+describe('InboxPane in a short terminal', () => {
+  const many: InboxRow[] = Array.from({ length: 30 }, (_, i) => ({
+    ...row,
+    id: `c${i}`,
+    title: `Chat ${i}`,
+    isSelected: i === 20,
+  }))
+
+  test('draws only the rows that fit, keeping the selected row visible', async () => {
+    const { renderOnce, captureCharFrame } = await testRender(<InboxPane rows={many} />, {
+      width: 32,
+      height: 10,
+    })
+    await renderOnce()
+    const frame = captureCharFrame()
+    expect(frame).toContain('Chat 20')
+    expect(frame).not.toContain('Chat 0 ')
+    expect(frame).not.toContain('Chat 29')
+    // Border + padding + status bar leave 5 rows; never more than that are drawn.
+    expect(frame.split('\n').filter((l) => l.includes('Chat ')).length).toBeLessThanOrEqual(5)
+  })
+})
+
 describe('clipText', () => {
   test('leaves short text untouched', () => {
     expect(clipText('Ada', 10)).toBe('Ada')
