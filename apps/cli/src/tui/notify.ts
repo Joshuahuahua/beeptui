@@ -18,13 +18,14 @@ export function notificationText(network: string): string {
 /**
  * Whether an inbound message should fire a notification: it must be inbound (not
  * our own send) and belong to a chat other than the one currently focused (no
- * ping for the conversation you're actively reading).
+ * ping for the conversation you're actively reading), and not muted.
  */
 export function shouldNotify(
   message: Pick<MessageSummary, 'isSender' | 'chatId'>,
-  focusedChatId: string | null
+  focusedChatId: string | null,
+  isMuted = false
 ): boolean {
-  if (message.isSender) return false
+  if (message.isSender || isMuted) return false
   return message.chatId !== focusedChatId
 }
 

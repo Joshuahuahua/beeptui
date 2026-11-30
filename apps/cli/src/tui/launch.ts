@@ -276,8 +276,9 @@ export async function launch(
         if (notify !== null && event.kind === 'messages') {
           const state = store.getState()
           for (const message of event.messages) {
-            if (!shouldNotify(message, state.selectedChatId)) continue
-            const network = state.chats[message.chatId]?.network ?? 'a chat'
+            const chat = state.chats[message.chatId]
+            if (!shouldNotify(message, state.selectedChatId, chat?.isMuted === true)) continue
+            const network = chat?.network ?? 'a chat'
             runNotifier(buildNotifyArgs(notify, network))
           }
         }

@@ -20,6 +20,7 @@ describe('notification hooks', () => {
 
   test('does not fire for the chat you are currently reading', () => {
     expect(shouldNotify({ isSender: false, chatId: 'c1' }, 'c1')).toBe(false)
+    expect(shouldNotify({ isSender: false, chatId: 'c2' }, 'c1', true)).toBe(false)
   })
 
   test('buildNotifyArgs appends the redacted summary to the configured command', () => {
