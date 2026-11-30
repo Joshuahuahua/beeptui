@@ -426,6 +426,19 @@ describe('optimistic send lifecycle', () => {
     expect(items[0]?.clientId).toBeUndefined() // now the real server message
   })
 
+  test('an image-only send (empty text) reconciles with an echo that has no text', () => {
+    const textless = msg('server-9', '9', { isSender: true })
+    delete textless.text
+    const s = run([
+      { ...requested, text: '' } as AppEvent,
+      { type: 'send/succeeded', chatId: 'c1', clientId: 'cid-1' },
+      { type: 'message/received', message: textless },
+    ])
+    const items = s.messagesByChat.c1?.items ?? []
+    expect(items).toHaveLength(1)
+    expect(items[0]?.id).toBe('server-9')
+  })
+
   test('a live echo arriving before send/succeeded still reconciles to one', () => {
     const s = run([
       requested,

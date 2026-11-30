@@ -202,7 +202,11 @@ function mergeMessages(
     for (const inc of incoming) {
       if (!inc.isSender || inc.clientId !== undefined) continue
       for (const [id, existing] of byId) {
-        if (existing.clientId !== undefined && existing.isSender && existing.text === inc.text) {
+        if (
+          existing.clientId !== undefined &&
+          existing.isSender &&
+          (existing.text ?? '') === (inc.text ?? '')
+        ) {
           byId.delete(id)
           reconciled.add(inc.id)
           break
