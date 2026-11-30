@@ -14,7 +14,7 @@ import type {
 import type { OpenTypeHint } from '@/tui/os-open.ts'
 import type { WatchEvent } from '@/beeper/watch-protocol.ts'
 import type { WatchStatus } from '@/beeper/watch.ts'
-import type { AppEvent, AppState, ConnectionState } from '@/state/types.ts'
+import type { AppEvent, AppState, ConnectionState, PendingImage } from '@/state/types.ts'
 import { selectInboxRows, selectSelectedMessage } from '@/state/selectors.ts'
 import { checkCapability } from '@/state/capabilities.ts'
 import { localSearchMessages, toHit } from '@/tui/message-search.ts'
@@ -31,7 +31,15 @@ export interface Gateway {
     chatId: string,
     options?: { limit?: number; cursor?: string }
   ): Promise<MessageHistoryPage>
-  sendMessage(chatId: string, text: string, options?: { replyToId?: string }): Promise<SendResult>
+  sendMessage(
+    chatId: string,
+    text: string,
+    options?: {
+      replyToId?: string
+      attachment?: { uploadID: string; fileName?: string; mimeType?: string }
+    }
+  ): Promise<SendResult>
+  uploadAsset(bytes: Uint8Array, mimeType: string, fileName: string): Promise<{ uploadID: string }>
   getChat(chatId: string): Promise<ChatSummary>
   searchMessages(query: string, options?: MessageSearchOptions): Promise<MessageSearchPage>
   setArchived(chatId: string, archived: boolean): Promise<void>
@@ -48,6 +56,9 @@ export interface SendParams {
   timestamp: string
   /** When present, send as a reply to this message id (capability-gated upstream). */
   replyToId?: string
+  /** A pasted image to upload and attach. If the upload fails the send fails (nothing is
+   *  sent without it). */
+  image?: PendingImage
 }
 
 type Dispatch = (event: AppEvent) => void
@@ -135,11 +146,22 @@ async function attemptSend(
   params: SendParams
 ): Promise<void> {
   try {
-    await gateway.sendMessage(
-      params.chatId,
-      params.text,
-      params.replyToId !== undefined ? { replyToId: params.replyToId } : {}
-    )
+    const attachment =
+      params.image !== undefined
+        ? {
+            ...(await gateway.uploadAsset(
+              params.image.bytes,
+              params.image.mimeType,
+              params.image.fileName
+            )),
+            fileName: params.image.fileName,
+            mimeType: params.image.mimeType,
+          }
+        : undefined
+    await gateway.sendMessage(params.chatId, params.text, {
+      ...(params.replyToId !== undefined ? { replyToId: params.replyToId } : {}),
+      ...(attachment !== undefined ? { attachment } : {}),
+    })
     dispatch({ type: 'send/succeeded', chatId: params.chatId, clientId: params.clientId })
   } catch {
     // A failed send stays visible on the message; never a silent success
@@ -168,6 +190,7 @@ export async function submitSend(
     ...(params.replyToId !== undefined ? { replyToId: params.replyToId } : {}),
   })
   dispatch({ type: 'draft/changed', chatId: params.chatId, text: '' })
+  if (params.image !== undefined) dispatch({ type: 'image/cleared', chatId: params.chatId })
   await attemptSend(gateway, dispatch, params)
 }
 

@@ -186,6 +186,27 @@ describe('BeeperAdapter happy paths', () => {
     expect(result.pendingMessageId).toBe('pending-abc123')
   })
 
+  test('uploadAsset posts base64 and sendMessage carries the attachment', async () => {
+    const bodies: Array<Record<string, unknown>> = []
+    const capturing = (async (input: string | URL | Request, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>)
+      return String(input).includes('/assets/upload')
+        ? json({ uploadID: 'up-9' })
+        : json(sendFixture)
+    }) as unknown as typeof fetch
+    const a = adapter(capturing)
+    const { uploadID } = await a.uploadAsset(new Uint8Array([1, 2, 3]), 'image/png', 'p.png')
+    expect(uploadID).toBe('up-9')
+    expect(bodies[0]).toMatchObject({ content: 'AQID', mimeType: 'image/png', fileName: 'p.png' })
+    await a.sendMessage('!wa-1:beeper.local', '', { attachment: { uploadID } })
+    expect(bodies[1]).toMatchObject({ attachment: { uploadID: 'up-9' } })
+  })
+
+  test('uploadAsset throws when the server returns an error', async () => {
+    const a = adapter((async () => json({ error: 'nope' })) as unknown as typeof fetch)
+    await expect(a.uploadAsset(new Uint8Array([1]), 'image/png', 'p.png')).rejects.toThrow()
+  })
+
   test('sendMessage carries replyToMessageID when replying', async () => {
     let body: Record<string, unknown> | null = null
     const capturing = (async (_input: string | URL | Request, init?: RequestInit) => {

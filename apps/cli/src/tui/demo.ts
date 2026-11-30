@@ -439,6 +439,7 @@ export function createDemoGateway(): Gateway {
       cursor: null,
     }),
     getChat: async (chatId) => CHATS.find((c) => c.id === chatId) ?? CHATS[0]!,
+    uploadAsset: async () => ({ uploadID: 'demo-upload' }),
     sendMessage: async (chatId) => ({ chatId, pendingMessageId: `demo-pending-${chatId}` }),
     searchMessages: async (query): Promise<MessageSearchPage> => {
       const q = query.toLowerCase()

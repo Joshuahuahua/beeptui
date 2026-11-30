@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useKeyboard } from '@opentui/react'
 import { applyComposeKey } from '@/tui/compose-editor.ts'
+import { IMAGE_TOKEN } from '@/state/types.ts'
 import { useTheme } from '@/tui/theme/context.tsx'
 
 export interface ComposeProps {
@@ -10,6 +11,10 @@ export interface ComposeProps {
   hasFailedSend: boolean
   /** Reply context to show above the editor while replying, or null. */
   replyContext?: { sender: string; snippet: string } | null
+  /** True while a pasted image is waiting to be sent (shown in the hint). */
+  hasImage?: boolean
+  /** Paste an image from the clipboard. Resolves true when one was attached. */
+  onPasteImage?: () => Promise<boolean>
   onEdit: (text: string) => void
   onSend: (text: string) => void
   onBlur: () => void
@@ -36,6 +41,8 @@ export function Compose({
   focused,
   hasFailedSend,
   replyContext,
+  hasImage = false,
+  onPasteImage,
   onEdit,
   onSend,
   onBlur,
@@ -53,6 +60,18 @@ export function Compose({
 
   useKeyboard((key) => {
     if (!focused) return
+    if (key.ctrl === true && key.name === 'v' && onPasteImage !== undefined) {
+      // The clipboard read is async, so the token goes in at the cursor as it is
+      // when the read finishes.
+      void onPasteImage().then((attached) => {
+        if (!attached) return
+        const { text: t, cursor: c } = ref.current
+        const next = t.slice(0, c) + IMAGE_TOKEN + t.slice(c)
+        commit({ text: next, cursor: c + IMAGE_TOKEN.length })
+        onEdit(next)
+      })
+      return
+    }
     const { text, cursor } = ref.current
     const result = applyComposeKey(text, cursor, {
       name: key.name,
@@ -121,6 +140,9 @@ export function Compose({
       ) : (
         lines.map((line, index) => <text key={index}>{line.length > 0 ? line : ' '}</text>)
       )}
+      {hasImage ? (
+        <text style={{ fg: theme.muted }}>📎 image attached - delete [Image] to remove</text>
+      ) : null}
       {hasFailedSend ? (
         <text style={{ fg: theme.danger }}>⚠ a send failed — Esc, then R to retry</text>
       ) : null}

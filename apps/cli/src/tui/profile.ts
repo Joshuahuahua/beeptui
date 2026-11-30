@@ -103,6 +103,7 @@ async function main(): Promise<void> {
       onOpenChat: noop,
       onLoadOlder: noop,
       onSend: noop,
+      onPasteImage: async () => null,
       onRetry: noop,
       onSearchMessages: noop,
       onArchiveChat: noop,

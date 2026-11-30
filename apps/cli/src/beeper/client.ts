@@ -166,16 +166,43 @@ export class BeeperAdapter {
   async sendMessage(
     chatID: string,
     text: string,
-    options: { replyToId?: string } = {}
+    options: {
+      replyToId?: string
+      attachment?: { uploadID: string; fileName?: string; mimeType?: string }
+    } = {}
   ): Promise<SendResult> {
     return this.#guard(async () =>
       mapSendResult(
         await this.#client.messages.send(chatID, {
           text,
           ...(options.replyToId !== undefined ? { replyToMessageID: options.replyToId } : {}),
+          ...(options.attachment !== undefined ? { attachment: options.attachment } : {}),
         })
       )
     )
+  }
+
+  /**
+   * Upload bytes to Beeper as a temporary asset and return its `uploadID`, to be
+   * referenced by `sendMessage`'s `attachment`. Throws a `BeeperError` on failure
+   * or when the server returns no id. Bytes are never logged (invariant 6).
+   */
+  async uploadAsset(
+    bytes: Uint8Array,
+    mimeType: string,
+    fileName: string
+  ): Promise<{ uploadID: string }> {
+    return this.#guard(async () => {
+      const result = await this.#client.assets.uploadBase64({
+        content: Buffer.from(bytes).toString('base64'),
+        fileName,
+        mimeType,
+      })
+      if (result.error !== undefined || result.uploadID === undefined) {
+        throw new Error(result.error ?? 'Upload returned no upload id')
+      }
+      return { uploadID: result.uploadID }
+    })
   }
 
   /**

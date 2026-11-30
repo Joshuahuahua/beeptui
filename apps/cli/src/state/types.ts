@@ -178,6 +178,9 @@ export interface AppState {
   messageSearch: MessageSearchState
   /** Per-chat draft text (persisted across restarts by `src/store`). */
   drafts: Record<string, string>
+  /** Per-chat pasted image awaiting send. In memory only: never persisted or logged
+   *  (invariant 6). Beeper takes one attachment per message, so one per chat. */
+  pendingImages: Record<string, PendingImage>
   server: ServerInfo | null
   error: { kind: BeeperErrorKind; message: string } | null
   /** Ephemeral one-line notice (e.g. archive result / unsupported action). Shown
@@ -216,6 +219,7 @@ export const initialState: AppState = {
   railCursor: 'all',
   messageSearch: initialMessageSearch,
   drafts: {},
+  pendingImages: {},
   server: null,
   error: null,
   notice: null,
@@ -291,6 +295,8 @@ export type AppEvent =
   | { type: 'notice/shown'; message: string }
   | { type: 'notice/cleared' }
   | { type: 'draft/changed'; chatId: string; text: string }
+  | { type: 'image/attached'; chatId: string; image: PendingImage }
+  | { type: 'image/cleared'; chatId: string }
   | {
       type: 'send/requested'
       chatId: string
@@ -305,6 +311,16 @@ export type AppEvent =
   | { type: 'send/retried'; chatId: string; clientId: string }
   | { type: 'error/raised'; kind: BeeperErrorKind; message: string }
   | { type: 'error/cleared' }
+
+/** An image pasted from the clipboard, held until the user sends. */
+export interface PendingImage {
+  mimeType: string
+  fileName: string
+  bytes: Uint8Array
+}
+
+/** The text token that stands for the pending image inside the compose box. */
+export const IMAGE_TOKEN = '[Image]'
 
 export type MessagePage = 'initial' | 'older' | 'newer'
 

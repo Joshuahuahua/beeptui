@@ -25,6 +25,7 @@ import { ThemePicker } from '@/tui/components/ThemePicker.tsx'
 import { StatusBar } from '@/tui/components/StatusBar.tsx'
 import { ConversationView, type ConversationMenu } from '@/tui/components/ConversationView.tsx'
 import type { ImagePreviewCache } from '@/tui/image-preview-cache.ts'
+import { IMAGE_TOKEN } from '@/state/types.ts'
 import { Compose } from '@/tui/components/Compose.tsx'
 import { SearchPalette } from '@/tui/components/SearchPalette.tsx'
 import { MessageSearchPalette } from '@/tui/components/MessageSearchPalette.tsx'
@@ -48,6 +49,9 @@ export interface AppProps {
   /** Send the composed text to a chat (explicit user action, invariant 5).
    *  `replyToId` carries an in-progress reply's target when present. */
   onSend: (chatId: string, text: string, replyToId?: string) => void
+  /** Read an image off the clipboard into the chat's pending image. Resolves to a
+   *  reason to show when nothing was attached, or null on success. */
+  onPasteImage: (chatId: string) => Promise<string | null>
   /** Retry a previously failed send. */
   onRetry: (chatId: string, clientId: string, text: string) => void
   /** Run a message search through the adapter (scoped to a chat when given). */
@@ -84,6 +88,7 @@ export function App({
   onOpenChat,
   onLoadOlder,
   onSend,
+  onPasteImage,
   onRetry,
   onSearchMessages,
   onArchiveChat,
@@ -563,8 +568,28 @@ export function App({
       focused={focus === 'compose'}
       hasFailedSend={failedSend !== null}
       replyContext={replyContext}
-      onEdit={(text) => store.dispatch({ type: 'draft/changed', chatId: selectedChatId, text })}
-      onSend={(text) => onSend(selectedChatId, text, store.getState().replyTo ?? undefined)}
+      hasImage={state.pendingImages[selectedChatId] !== undefined}
+      onEdit={(text) => {
+        store.dispatch({ type: 'draft/changed', chatId: selectedChatId, text })
+        // Deleting the [Image] token drops the image, like the placeholder in Teams.
+        if (!text.includes(IMAGE_TOKEN)) {
+          store.dispatch({ type: 'image/cleared', chatId: selectedChatId })
+        }
+      }}
+      onSend={(text) =>
+        onSend(
+          selectedChatId,
+          store.getState().pendingImages[selectedChatId] !== undefined
+            ? text.replace(IMAGE_TOKEN, '').trim()
+            : text,
+          store.getState().replyTo ?? undefined
+        )
+      }
+      onPasteImage={async () => {
+        const reason = await onPasteImage(selectedChatId)
+        if (reason !== null) store.dispatch({ type: 'notice/shown', message: reason })
+        return reason === null
+      }}
       onBlur={() => store.dispatch({ type: 'focus/changed', focus: 'conversation' })}
       onCancelReply={() => store.dispatch({ type: 'reply/cancelled' })}
     />

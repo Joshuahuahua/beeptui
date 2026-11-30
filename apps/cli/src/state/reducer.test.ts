@@ -1658,3 +1658,26 @@ describe('reply is reachable from the action menu, and visible while it is open'
     expect(sent.replyTo).toBeNull()
   })
 })
+
+describe('pending images', () => {
+  const image = { mimeType: 'image/png', fileName: 'a.png', bytes: new Uint8Array([1]) }
+  const other = { ...image, fileName: 'b.png' }
+
+  test('attaches per chat and clears', () => {
+    const s = run([{ type: 'image/attached', chatId: 'c1', image }])
+    expect(s.pendingImages['c1']).toBe(image)
+    expect(run([{ type: 'image/cleared', chatId: 'c1' }], s).pendingImages).toEqual({})
+  })
+
+  test('a second image never replaces the first', () => {
+    const s = run([
+      { type: 'image/attached', chatId: 'c1', image },
+      { type: 'image/attached', chatId: 'c1', image: other },
+    ])
+    expect(s.pendingImages['c1']).toBe(image)
+  })
+
+  test('clearing with nothing pending is a no-op', () => {
+    expect(run([{ type: 'image/cleared', chatId: 'c1' }])).toBe(initialState)
+  })
+})

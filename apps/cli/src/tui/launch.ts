@@ -8,6 +8,8 @@ import { BeeperAdapter, resolveActiveToken, resolveConfig } from '@/beeper/index
 import { App } from '@/tui/app.tsx'
 import { buildThemeRegistry } from '@/tui/theme/resolve.ts'
 import { systemThemeForMode } from '@/tui/theme/theme.ts'
+import { readClipboardImage } from '@/tui/clipboard-image.ts'
+import type { PendingImage } from '@/state/types.ts'
 import { createDemoGateway } from '@/tui/demo.ts'
 import { demoScenario, runDemoScenario } from '@/tui/demo-scenarios.ts'
 import type { Gateway } from '@/tui/runtime.ts'
@@ -154,20 +156,37 @@ export async function launch(
   const onLoadOlder = (chatId: string, cursor: string) => {
     void loadOlderMessages(gateway, store.dispatch, chatId, cursor)
   }
+  // Images of in-flight/failed sends, so a retry re-attaches them. Memory only.
+  const sentImages = new Map<string, PendingImage>()
   const onSend = (chatId: string, text: string, replyToId?: string) => {
+    const clientId = crypto.randomUUID()
+    const image = store.getState().pendingImages[chatId]
+    if (image !== undefined) sentImages.set(clientId, image)
     void submitSend(gateway, store.dispatch, {
       chatId,
-      clientId: crypto.randomUUID(),
+      clientId,
       text,
       timestamp: new Date().toISOString(),
       ...(replyToId !== undefined ? { replyToId } : {}),
+      ...(image !== undefined ? { image } : {}),
     })
   }
+  const onPasteImage = async (chatId: string): Promise<string | null> => {
+    if (store.getState().pendingImages[chatId] !== undefined) {
+      return 'Only one image per message'
+    }
+    const result = await readClipboardImage()
+    if (!result.ok) return result.reason
+    store.dispatch({ type: 'image/attached', chatId, image: result.image })
+    return null
+  }
   const onRetry = (chatId: string, clientId: string, text: string) => {
+    const image = sentImages.get(clientId)
     void retrySend(gateway, store.dispatch, {
       chatId,
       clientId,
       text,
+      ...(image !== undefined ? { image } : {}),
       timestamp: new Date().toISOString(),
     })
   }
@@ -196,6 +215,7 @@ export async function launch(
       onOpenChat,
       onLoadOlder,
       onSend,
+      onPasteImage,
       onRetry,
       onSearchMessages,
       onArchiveChat,

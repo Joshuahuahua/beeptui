@@ -386,3 +386,11 @@ exists for parallel contributors and cloud infra, which this project doesn't hav
 
 **Consequences.** Plans in `plans/backlog/` are the unit of work handed to agents. Session protocol
 lives in `CLAUDE.md`. If parallel agent sessions become the norm, revisit worktree isolation.
+
+### 2026-12-01 · Pasted images: one per message, Linux clipboard first
+
+**Decision.** Ctrl+V pastes a clipboard image as an `[Image]` token, one image per message, Linux only for now.
+
+**Why.** Beeper's send endpoint takes a single `attachment`. Splitting extra images into follow-up sends would mean several sends from one Enter (invariant 5).
+
+**Consequences.** A second paste shows a notice. macOS and Windows clipboard readers are future work.

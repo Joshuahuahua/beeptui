@@ -124,6 +124,7 @@ function fakeGateway(): Gateway {
       hasMore: false,
       cursor: null,
     }),
+    uploadAsset: async () => ({ uploadID: 'up-1' }),
     sendMessage: async (): Promise<SendResult> => ({ chatId: 'c-wa', pendingMessageId: 'srv-1' }),
     getChat: async (id) => ({
       ...chats.find((c) => c.id === id)!,
@@ -157,6 +158,7 @@ async function harness(height = 24) {
     onRefresh: () => {},
     onOpenChat: (id) => void openChat(gateway, store.dispatch, id),
     onLoadOlder: () => {},
+    onPasteImage: async () => null,
     onSend: (chatId, text, replyToId) =>
       void submitSend(gateway, store.dispatch, {
         chatId,

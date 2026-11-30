@@ -53,6 +53,7 @@ async function renderApp(store: Store, over: Partial<AppProps> = {}) {
     onOpenChat: noop,
     onLoadOlder: noop,
     onSend: noop,
+    onPasteImage: async () => null,
     onRetry: noop,
     onSearchMessages: noop,
     onArchiveChat: noop,

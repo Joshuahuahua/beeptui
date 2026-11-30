@@ -85,6 +85,7 @@ function gateway(over: Partial<Gateway> = {}): Gateway {
     listAccounts: async () => accounts,
     listChats: async () => chats,
     listMessages: async () => historyPage,
+    uploadAsset: async () => ({ uploadID: 'up-1' }),
     sendMessage: async () => ({ chatId: 'c1', pendingMessageId: 'srv-1' }),
     getChat: async () => chats[0]!,
     searchMessages: async () => ({ messages: [], scopeHonored: true, capped: false }),
@@ -236,6 +237,54 @@ describe('submitSend', () => {
       sendParams
     )
     expect(events.map((e) => e.type)).toEqual(['send/requested', 'draft/changed', 'send/failed'])
+  })
+})
+
+describe('submitSend with an image', () => {
+  const image = { mimeType: 'image/png', fileName: 'pasted-image.png', bytes: new Uint8Array([1]) }
+
+  test('uploads, then sends with the attachment and clears the pending image', async () => {
+    const { dispatch, events } = capture()
+    const sent: unknown[] = []
+    await submitSend(
+      gateway({
+        sendMessage: async (_c, _t, options) => {
+          sent.push(options)
+          return { chatId: 'c1', pendingMessageId: 'srv-1' }
+        },
+      }),
+      dispatch,
+      { ...sendParams, image }
+    )
+    expect(events.map((e) => e.type)).toEqual([
+      'send/requested',
+      'draft/changed',
+      'image/cleared',
+      'send/succeeded',
+    ])
+    expect(sent).toEqual([
+      { attachment: { uploadID: 'up-1', fileName: 'pasted-image.png', mimeType: 'image/png' } },
+    ])
+  })
+
+  test('a failed upload fails the send and never sends the message', async () => {
+    const { dispatch, events } = capture()
+    let sendCalled = false
+    await submitSend(
+      gateway({
+        uploadAsset: async () => {
+          throw new BeeperError('unreachable', 'down')
+        },
+        sendMessage: async () => {
+          sendCalled = true
+          return { chatId: 'c1', pendingMessageId: 'x' }
+        },
+      }),
+      dispatch,
+      { ...sendParams, image }
+    )
+    expect(sendCalled).toBe(false)
+    expect(events.at(-1)?.type).toBe('send/failed')
   })
 })
 

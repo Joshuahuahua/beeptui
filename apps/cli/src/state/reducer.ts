@@ -488,6 +488,18 @@ export function reduce(state: AppState, event: AppEvent): AppState {
       return { ...state, drafts }
     }
 
+    case 'image/attached':
+      // One image per message: a second attach never replaces the first.
+      if (state.pendingImages[event.chatId] !== undefined) return state
+      return { ...state, pendingImages: { ...state.pendingImages, [event.chatId]: event.image } }
+
+    case 'image/cleared': {
+      if (state.pendingImages[event.chatId] === undefined) return state
+      const pendingImages = { ...state.pendingImages }
+      delete pendingImages[event.chatId]
+      return { ...state, pendingImages }
+    }
+
     case 'send/requested': {
       const pending: MessageEntity = {
         id: event.clientId,

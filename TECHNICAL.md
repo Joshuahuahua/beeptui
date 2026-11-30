@@ -349,6 +349,16 @@ Loading shows a pending placeholder; failures, WebP/HEIC, oversize keep the text
 (`docs/DECISIONS.md` 2026-08-07).
 Opening attachments copies extension-less blobs to a typed temp name first.
 
+### Pasting images into compose (`tui/clipboard-image.ts`)
+
+Ctrl+V in compose reads a PNG or JPEG off the Linux clipboard (`wl-paste`, then `xclip`; macOS later).
+The bytes land in `state.pendingImages[chatId]` (memory only, 10 MB cap) and an `[Image]` token is inserted at the cursor.
+Deleting the token drops the image.
+Beeper takes one attachment per message, so a second paste is refused with a notice.
+On send, `attemptSend` uploads via `assets.uploadBase64`, then sends with `attachment.uploadID`.
+A failed upload fails the send; the message is never sent without its image.
+`launch.ts` keeps sent images by clientId so a retry re-attaches them.
+
 ### HTML to terminal
 
 `hasHtml` detects markup (including anchors); `htmlToStyledLines` produces `StyledLine[]` of
