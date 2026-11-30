@@ -67,6 +67,8 @@ export interface MessageLayout {
 export interface LayoutOptions {
   /** Blank row of relief between messages. Off for compact density. */
   separator?: boolean
+  /** Draw the read receipt on this message. Defaults to true. */
+  showReceipt?: boolean
 }
 
 /** A grapheme carrying the style it inherited, so wrapping can cut anywhere
@@ -286,7 +288,12 @@ export function layOutMessage(
     {
       kind: 'header',
       sender,
-      time: [formatTime(message.timestamp), readReceiptMarker(message)].filter(Boolean).join(' '),
+      time: [
+        formatTime(message.timestamp),
+        options.showReceipt === false ? '' : readReceiptMarker(message),
+      ]
+        .filter(Boolean)
+        .join(' '),
     },
   ]
 
@@ -334,8 +341,13 @@ export function layOutMessages(
   options: LayoutOptions = {}
 ): MessageLayout[] {
   const separator = options.separator !== false
+  // Only the most recent seen message of ours carries the receipt.
+  const receiptAt = messages.findLastIndex((message) => readReceiptMarker(message) !== '')
   return messages.map((message, i) =>
-    layOutMessage(message, width, { separator: separator && i < messages.length - 1 })
+    layOutMessage(message, width, {
+      separator: separator && i < messages.length - 1,
+      showReceipt: i === receiptAt,
+    })
   )
 }
 

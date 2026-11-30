@@ -333,3 +333,18 @@ describe('inline image blocks', () => {
     expect(bodyText(layOutMessage(m, 80).rows)).toEqual([])
   })
 })
+
+describe('read receipt placement', () => {
+  test('only the most recent seen message of ours shows the tick', () => {
+    const rows = layOutMessages(
+      [
+        message({ id: 'a', isSender: true, isSeen: true }),
+        message({ id: 'b', isSender: true, isSeen: true }),
+        message({ id: 'c', isSender: true }),
+      ],
+      80
+    )
+    const ticks = rows.map((l) => l.rows.some((r) => r.kind === 'header' && r.time.includes('✓✓')))
+    expect(ticks).toEqual([false, true, false])
+  })
+})
