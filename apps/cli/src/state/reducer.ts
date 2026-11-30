@@ -131,6 +131,12 @@ function orderChats(chats: Record<string, ChatSummary>): string[] {
 
 // ── Message windows ─────────────────────────────────────────────────────
 
+/** Reaction events are not messages: the reaction shows under the message it targets (the
+ *  target carries the aggregated summary), so a standalone entry would only duplicate it. */
+function isDisplayable(message: MessageSummary): boolean {
+  return message.kind !== 'REACTION'
+}
+
 function toEntity(message: MessageSummary): MessageEntity {
   return { ...message, status: 'sent' }
 }
@@ -298,7 +304,11 @@ export function reduce(state: AppState, event: AppEvent): AppState {
       const oldestBefore = (state.messagesByChat[event.chatId]?.items ?? [])[0]?.id ?? null
       const wasPending = state.olderPagePending === event.chatId
       const loaded = withChatMessages(state, event.chatId, (window) => {
-        const merged = mergeMessages(window, event.messages.map(toEntity), event.page).window
+        const merged = mergeMessages(
+          window,
+          event.messages.filter(isDisplayable).map(toEntity),
+          event.page
+        ).window
         return {
           ...merged,
           ...(event.hasMoreOlder !== undefined ? { hasMoreOlder: event.hasMoreOlder } : {}),
@@ -330,7 +340,7 @@ export function reduce(state: AppState, event: AppEvent): AppState {
     case 'messages/replaced': {
       const replaced = withChatMessages(state, event.chatId, (window) => ({
         ...(window ?? { hasMoreOlder: false, olderCursor: null }),
-        items: event.messages.map(toEntity),
+        items: event.messages.filter(isDisplayable).map(toEntity),
       }))
       // A cursor on a message that no longer exists reseats to the newest
       // survivor — never a dangling selection (and never none while focused).
@@ -346,6 +356,7 @@ export function reduce(state: AppState, event: AppEvent): AppState {
         : { ...replaced, selectedMessageId: newest, ...scrollForSelection(replaced, newest) }
     }
     case 'message/received': {
+      if (!isDisplayable(event.message)) return state
       const chatId = event.message.chatId
       // Bounded memory: live messages are only buffered into windows that
       // already exist (open now or viewed earlier) or the selected chat. Any

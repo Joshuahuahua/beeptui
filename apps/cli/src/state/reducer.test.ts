@@ -191,6 +191,23 @@ describe('messages paging', () => {
   })
 })
 
+describe('reaction events', () => {
+  const reaction = { ...msg('r1', '3'), kind: 'REACTION' as const }
+
+  test('are not rendered as standalone messages (loaded or live)', () => {
+    let s = run([
+      {
+        type: 'messages/loaded',
+        chatId: 'c1',
+        page: 'initial',
+        messages: [msg('m1', '1'), reaction],
+      },
+    ])
+    s = run([{ type: 'message/received', message: { ...reaction, id: 'r2' } }], s)
+    expect(s.messagesByChat.c1?.items.map((m) => m.id)).toEqual(['m1'])
+  })
+})
+
 describe('focus + pagination metadata', () => {
   test('focus/changed switches the focused pane', () => {
     expect(run([{ type: 'focus/changed', focus: 'conversation' }]).focus).toBe('conversation')
