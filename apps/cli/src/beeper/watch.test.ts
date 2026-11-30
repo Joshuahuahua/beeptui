@@ -94,6 +94,13 @@ describe('startWatch', () => {
     expect(h.sockets).toHaveLength(2) // a fresh socket
   })
 
+  test('error followed by close schedules only one reconnect', () => {
+    const h = harness()
+    h.sockets[0]!.emit('error')
+    h.sockets[0]!.emit('close')
+    expect(h.scheduled).toHaveLength(1)
+  })
+
   test('close() stops reconnection and closes the socket', () => {
     const h = harness()
     h.sockets[0]!.emit('open')

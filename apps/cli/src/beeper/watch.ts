@@ -54,12 +54,21 @@ export function startWatch(options: WatchOptions): WatchHandle {
   function connect(): void {
     if (closed) return
     options.onStatus(attempt === 0 ? 'connecting' : 'reconnecting')
-    socket = factory(wsUrl, { Authorization: `Bearer ${options.accessToken}` })
+    const current = factory(wsUrl, { Authorization: `Bearer ${options.accessToken}` })
+    socket = current
+    // A failed socket fires both `error` and `close`; only the first may schedule a retry,
+    // otherwise every failure doubles the number of live sockets.
+    let retried = false
+    const retryOnce = (): void => {
+      if (retried || current !== socket) return
+      retried = true
+      reconnect()
+    }
 
-    socket.addEventListener('open', () => {
-      socket?.send(subscribeAllCommand(`sub-${attempt}`))
+    current.addEventListener('open', () => {
+      current.send(subscribeAllCommand(`sub-${attempt}`))
     })
-    socket.addEventListener('message', (ev) => {
+    current.addEventListener('message', (ev) => {
       const data = (ev as { data?: unknown }).data
       const event = parseWatchMessage(typeof data === 'string' ? data : String(data))
       if (event.kind === 'subscribed') {
@@ -68,8 +77,8 @@ export function startWatch(options: WatchOptions): WatchHandle {
       }
       options.onEvent(event)
     })
-    socket.addEventListener('close', reconnect)
-    socket.addEventListener('error', reconnect)
+    current.addEventListener('close', retryOnce)
+    current.addEventListener('error', retryOnce)
   }
 
   function reconnect(): void {
