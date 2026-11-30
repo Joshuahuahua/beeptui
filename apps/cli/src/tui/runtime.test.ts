@@ -105,7 +105,8 @@ const sendParams = {
 describe('bootstrap', () => {
   test('happy path dispatches the full connect sequence ending in connected', async () => {
     const { dispatch, events } = capture()
-    await bootstrap(gateway(), dispatch)
+    const ok = await bootstrap(gateway(), dispatch)
+    expect(ok).toBe(true)
     expect(events.map((e) => e.type)).toEqual([
       'connection/changed', // connecting
       'server/loaded',
@@ -119,7 +120,7 @@ describe('bootstrap', () => {
 
   test('unreachable Beeper → connecting then unreachable + error, no throw', async () => {
     const { dispatch, events } = capture()
-    await bootstrap(
+    const ok = await bootstrap(
       gateway({
         getInfo: async () => {
           throw new BeeperError('unreachable', 'down')
@@ -127,6 +128,7 @@ describe('bootstrap', () => {
       }),
       dispatch
     )
+    expect(ok).toBe(false)
     expect(
       events.find((e) => e.type === 'connection/changed' && e.state === 'unreachable')
     ).toBeDefined()
@@ -260,7 +262,8 @@ describe('invariant 5: no implicit sends', () => {
 describe('live updates', () => {
   test('watchStatusToConnection maps socket status to connection state', () => {
     expect(watchStatusToConnection('connecting')).toBe('connecting')
-    expect(watchStatusToConnection('reconnecting')).toBe('connecting')
+    // Retrying after a failure/drop is named honestly, not shown as an endless "connecting".
+    expect(watchStatusToConnection('reconnecting')).toBe('unreachable')
     expect(watchStatusToConnection('connected')).toBe('connected')
     expect(watchStatusToConnection('closed')).toBeNull()
   })

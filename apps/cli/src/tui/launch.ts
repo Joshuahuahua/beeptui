@@ -209,7 +209,11 @@ export async function launch(
   )
 
   // Fire-and-forget: bootstrap dispatches into the store, which re-renders the app.
-  void bootstrap(gateway, store.dispatch).then(() => {
+  let bootstrapLoaded = false
+  let bootstrapDone = false
+  void bootstrap(gateway, store.dispatch).then((loaded) => {
+    bootstrapLoaded = loaded
+    bootstrapDone = true
     // Demo mode opens the scenario's chat on first paint so the center pane
     // isn't empty in screenshots, then loops the scripted cycle — events flow
     // through the reducer exactly like watch events. (No watch socket runs in
@@ -245,7 +249,13 @@ export async function launch(
         const connection = watchStatusToConnection(status)
         if (connection !== null) store.dispatch({ type: 'connection/changed', state: connection })
         if (status === 'connected') {
-          if (connectedBefore) {
+          if (bootstrapDone && !bootstrapLoaded) {
+            // The initial load failed (Beeper came up late): redo it, otherwise the inbox
+            // would sit empty under a "connected" banner.
+            void bootstrap(gateway, store.dispatch).then((loaded) => {
+              bootstrapLoaded = loaded
+            })
+          } else if (connectedBefore) {
             void resyncAfterReconnect(gateway, store.dispatch, store.getState().selectedChatId)
           }
           connectedBefore = true

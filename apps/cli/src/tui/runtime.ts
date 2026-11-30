@@ -59,10 +59,11 @@ function connectionForError(error: BeeperError): 'unreachable' | 'unauthorized' 
 
 /**
  * Boot: connect, load server info + accounts + chats, and land in a `connected`
- * state — or a visible, named degraded state on failure. Never throws; the UI
+ * state — or a visible, named degraded state on failure. Resolves to whether it
+ * fully loaded, so the caller can resync once the live socket connects. Never throws; the UI
  * always has an honest connection state to render (CLAUDE.md invariant 8).
  */
-export async function bootstrap(gateway: Gateway, dispatch: Dispatch): Promise<void> {
+export async function bootstrap(gateway: Gateway, dispatch: Dispatch): Promise<boolean> {
   dispatch({ type: 'connection/changed', state: 'connecting' })
   try {
     const server = await gateway.getInfo()
@@ -76,10 +77,12 @@ export async function bootstrap(gateway: Gateway, dispatch: Dispatch): Promise<v
 
     dispatch({ type: 'error/cleared' })
     dispatch({ type: 'connection/changed', state: 'connected' })
+    return true
   } catch (err) {
     const error = normalizeError(err)
     dispatch({ type: 'connection/changed', state: connectionForError(error) })
     dispatch({ type: 'error/raised', kind: error.kind, message: error.message })
+    return false
   }
 }
 
@@ -412,8 +415,9 @@ export async function saveAttachment(
 export function watchStatusToConnection(status: WatchStatus): ConnectionState | null {
   switch (status) {
     case 'connecting':
-    case 'reconnecting':
       return 'connecting'
+    case 'reconnecting':
+      return 'unreachable'
     case 'connected':
       return 'connected'
     case 'closed':
