@@ -116,17 +116,33 @@ function assertNever(value: never): never {
 // ── Chat ordering ───────────────────────────────────────────────────────
 
 /** Inbox order: most recent activity first; chats without activity sort last,
- *  ties broken by id for determinism. */
+ *  ties broken by id for determinism.
+ *  A merged chat ranks by the newest activity across itself and its member chats,
+ *  and the member chats are left out of the list so only the merged chat shows. */
 function orderChats(chats: Record<string, ChatSummary>): string[] {
-  return Object.keys(chats).sort((a, b) => {
-    const ta = chats[a]?.lastActivity
-    const tb = chats[b]?.lastActivity
-    if (ta === undefined && tb === undefined) return a.localeCompare(b)
-    if (ta === undefined) return 1
-    if (tb === undefined) return -1
-    const byTime = tb.localeCompare(ta)
-    return byTime !== 0 ? byTime : a.localeCompare(b)
-  })
+  const hidden = new Set<string>()
+  const activity: Record<string, string | undefined> = {}
+  for (const chat of Object.values(chats)) {
+    let newest = chat.lastActivity
+    for (const memberId of chat.mergedChatIds ?? []) {
+      if (memberId === chat.id) continue
+      hidden.add(memberId)
+      const t = chats[memberId]?.lastActivity
+      if (t !== undefined && (newest === undefined || t > newest)) newest = t
+    }
+    activity[chat.id] = newest
+  }
+  return Object.keys(chats)
+    .filter((id) => !hidden.has(id))
+    .sort((a, b) => {
+      const ta = activity[a]
+      const tb = activity[b]
+      if (ta === undefined && tb === undefined) return a.localeCompare(b)
+      if (ta === undefined) return 1
+      if (tb === undefined) return -1
+      const byTime = tb.localeCompare(ta)
+      return byTime !== 0 ? byTime : a.localeCompare(b)
+    })
 }
 
 // ── Message windows ─────────────────────────────────────────────────────

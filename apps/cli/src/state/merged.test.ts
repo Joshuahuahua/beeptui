@@ -84,4 +84,13 @@ describe('merged chats', () => {
     s = reduce(s, { type: 'merge/targetCycled', chatId: 'm1' })
     expect(selectSendTarget(s, 'm1')?.chatId).toBe('a')
   })
+
+  test('merged chat ranks by newest member activity and hides its members', () => {
+    const memberA: ChatSummary = { ...plain, id: 'a', title: 'A', lastActivity: '2026-01-03' }
+    const memberB: ChatSummary = { ...plain, id: 'b', title: 'B', lastActivity: '2026-01-01' }
+    const other: ChatSummary = { ...plain, id: 'o', title: 'O', lastActivity: '2026-01-02' }
+    const m: ChatSummary = { ...merged, lastActivity: '2025-12-01' }
+    const s = reduce(initialState, { type: 'chats/loaded', chats: [other, memberB, m, memberA] })
+    expect(s.chatOrder).toEqual(['m1', 'o'])
+  })
 })
