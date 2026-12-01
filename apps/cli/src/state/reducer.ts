@@ -527,6 +527,20 @@ export function reduce(state: AppState, event: AppEvent): AppState {
         )
       )
 
+    case 'message/reacted':
+      return withChatMessages(state, event.chatId, (window) =>
+        mapWindowItems(window, (m) => {
+          if (m.id !== event.messageId) return m
+          const reactions = m.reactions ?? []
+          // Already shown (the server echo beat us, or a repeat of the same key): leave the count.
+          if (reactions.some((r) => r.key === event.reactionKey)) return m
+          return {
+            ...m,
+            reactions: [...reactions, { key: event.reactionKey, count: 1, isEmoji: true }],
+          }
+        })
+      )
+
     case 'focus/changed': {
       // Entering the conversation auto-selects the newest message so arrow keys
       // drive a visible cursor immediately (like the Net/Chats rails). An

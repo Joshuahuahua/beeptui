@@ -485,6 +485,7 @@ export async function sendReaction(
   }
   try {
     await gateway.addReaction(chatId, messageId, reactionKey)
+    dispatch({ type: 'message/reacted', chatId, messageId, reactionKey })
     dispatch({ type: 'notice/shown', message: `Reacted ${reactionKey}` })
   } catch (err) {
     const error = normalizeError(err)

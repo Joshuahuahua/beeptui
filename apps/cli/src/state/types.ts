@@ -296,6 +296,8 @@ export type AppEvent =
   | { type: 'edit/started'; messageId: string }
   | { type: 'edit/cancelled' }
   | { type: 'message/edited'; chatId: string; messageId: string; text: string }
+  /** Our own reaction was accepted by Beeper; shown under the message until the server echoes it. */
+  | { type: 'message/reacted'; chatId: string; messageId: string; reactionKey: string }
   | { type: 'focus/changed'; focus: FocusTarget }
   | { type: 'overlay/opened'; overlay: Exclude<Overlay, 'none'> }
   | { type: 'overlay/closed' }

@@ -877,6 +877,19 @@ describe('message selection + reply', () => {
     expect(reduce(s, { type: 'chat/selected', chatId: 'other' }).editing).toBeNull()
   })
 
+  test('message/reacted shows our reaction under the message once', () => {
+    const ev = {
+      type: 'message/reacted',
+      chatId: 'c1',
+      messageId: 'm2',
+      reactionKey: '💛',
+    } as const
+    const once = reduce(seeded(), ev)
+    const find = (st: typeof once) => st.messagesByChat['c1']?.items.find((x) => x.id === 'm2')
+    expect(find(once)?.reactions).toEqual([{ key: '💛', count: 1, isEmoji: true }])
+    expect(find(reduce(once, ev))?.reactions).toHaveLength(1)
+  })
+
   test('selecting another chat clears selection + reply', () => {
     const s = run(
       [{ type: 'messageSelection/started' }, { type: 'reply/started', messageId: 'm3' }],
