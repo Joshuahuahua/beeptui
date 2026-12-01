@@ -392,6 +392,18 @@ export function App({
         store.dispatch({ type: 'emojiPicker/moved', delta: 1 })
       } else if (key.sequence === '/') {
         store.dispatch({ type: 'overlay/opened', overlay: 'emojiSearch' })
+      } else if (
+        key.sequence !== undefined &&
+        /^[1-9]$/.test(key.sequence) &&
+        QUICK_REACTIONS[Number(key.sequence) - 1] !== undefined
+      ) {
+        // A number key reacts with that slot straight away.
+        const emoji = QUICK_REACTIONS[Number(key.sequence) - 1]
+        const target = selectSelectedMessage(s)
+        if (emoji !== undefined && target !== null && s.selectedChatId !== null) {
+          onReact(s.selectedChatId, target.id, emoji)
+        }
+        store.dispatch({ type: 'overlay/closed' })
       } else if (key.name === 'return' || key.name === 'enter') {
         const emoji = QUICK_REACTIONS[s.emojiCursor]
         const target = selectSelectedMessage(s)

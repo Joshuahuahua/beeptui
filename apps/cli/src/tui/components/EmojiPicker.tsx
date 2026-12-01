@@ -32,7 +32,16 @@ export function EmojiPicker({ cursor }: EmojiPickerProps) {
           </text>
         ))}
       </box>
-      <text style={{ fg: theme.muted, bg }}>⏎ react · / any emoji · Esc back</text>
+      <box style={{ flexDirection: 'row' }}>
+        {QUICK_REACTIONS.map((emoji, index) => (
+          <text key={emoji} style={{ fg: theme.muted, bg }}>
+            {` ${index + 1}  `}
+          </text>
+        ))}
+      </box>
+      <text style={{ fg: theme.muted, bg }}>
+        1-{QUICK_REACTIONS.length} or ⏎ react · / any emoji · Esc back
+      </text>
     </box>
   )
 }
