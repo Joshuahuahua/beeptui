@@ -192,7 +192,7 @@ const MEDIA_PLACEHOLDER: Partial<Record<MessageKind, string>> = {
 }
 
 /** Attachment placeholders and the edited marker — the decorations that read as
- *  part of the body. Reactions and delivery status trail further behind. */
+ *  part of the body. Delivery status trails; reactions get their own row below. */
 function bodyDecorations(message: MessageEntity, hasText: boolean): string {
   const blocks = new Set(imageBlockAttachments(message))
   const labelled = (message.attachments ?? [])
@@ -242,8 +242,7 @@ function appendPhrase(lines: StyledLine[], text: string): void {
  * The message body as styled source lines, before wrapping. The order matters
  * and mirrors what the single-line renderer did: reply marker, text,
  * attachments and edit marker, then the `(no content)` fallback if all of that
- * came to nothing, and only then the reactions (set off by a double space) and
- * the delivery marker.
+ * came to nothing, and only then the delivery marker.
  */
 function sourceLines(message: MessageEntity): StyledLine[] {
   const text = message.text ?? ''
@@ -268,14 +267,6 @@ function sourceLines(message: MessageEntity): StyledLine[] {
     lines = [{ runs: [{ text: '(no content)' }] }]
   }
 
-  const reactions = reactionSummary(message)
-  if (reactions.length > 0) {
-    // The double space sets reactions off from body text; an empty line (an
-    // image-only message whose body is just reactions) has nothing to set
-    // them off from.
-    const last = lines[Math.max(0, lines.length - 1)]?.runs.map((r) => r.text).join('') ?? ''
-    appendToLast(lines, `${last.length === 0 ? '' : '  '}${reactions}`)
-  }
   appendToLast(lines, messageStatusMarker(message))
 
   return lines
@@ -325,6 +316,13 @@ export function layOutMessage(
         slice,
         of: IMAGE_BLOCK_ROWS,
       })
+    }
+  }
+  // Reactions get their own row(s) under the message (and under any image block).
+  const reactions = reactionSummary(message)
+  if (reactions.length > 0) {
+    for (const wrapped of wrapAtoms(toAtoms([{ text: reactions }]), width)) {
+      rows.push({ kind: 'body', runs: toRuns(wrapped) })
     }
   }
   if (options.separator === true) rows.push({ kind: 'blank' })

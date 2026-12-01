@@ -111,7 +111,7 @@ describe('layOutMessage', () => {
     expect(bodyText(layOutMessage(m, 80).rows)).toEqual(['[image: a.png · 20 KB]'])
   })
 
-  test('renders read-only reactions as a trailing summary with counts', () => {
+  test('renders read-only reactions on their own row under the body, with counts', () => {
     const m = message({
       text: 'ship it',
       reactions: [
@@ -119,7 +119,7 @@ describe('layOutMessage', () => {
         { key: '🎉', count: 1, isEmoji: true },
       ],
     })
-    expect(bodyText(layOutMessage(m, 80).rows)).toEqual(['ship it  👍×2 🎉'])
+    expect(bodyText(layOutMessage(m, 80).rows)).toEqual(['ship it', '👍×2 🎉'])
   })
 
   test('marks a reply, and appends attachments, edits, reactions and status', () => {
@@ -138,9 +138,9 @@ describe('layOutMessage', () => {
     expect(text).toContain('👍×2')
   })
 
-  test('a reaction-only message still says (no content) before its reactions', () => {
+  test('a reaction-only message still says (no content) above its reactions', () => {
     const m = message({ reactions: [{ key: '👍', count: 1, isEmoji: true }] })
-    expect(bodyText(layOutMessage(m, 80).rows)).toEqual(['(no content)  👍'])
+    expect(bodyText(layOutMessage(m, 80).rows)).toEqual(['(no content)', '👍'])
   })
 
   test('a failed send shows the marker; an empty message says so', () => {
