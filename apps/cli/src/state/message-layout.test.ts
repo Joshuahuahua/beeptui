@@ -35,7 +35,7 @@ function bodyText(rows: readonly LayoutRow[]): string[] {
 describe('layOutMessage', () => {
   test('puts sender and time in a header row, body beneath', () => {
     const rows = layOutMessage(message({ senderName: 'Ada', text: 'hello' }), 40).rows
-    expect(rows[0]).toEqual({ kind: 'header', sender: 'Ada', time: '09:05' })
+    expect(rows[0]).toMatchObject({ kind: 'header', sender: 'Ada', time: '09:05' })
     expect(bodyText(rows)).toEqual(['hello'])
   })
 
@@ -346,5 +346,35 @@ describe('read receipt placement', () => {
     )
     const ticks = rows.map((l) => l.rows.some((r) => r.kind === 'header' && r.time.includes('✓✓')))
     expect(ticks).toEqual([false, true, false])
+  })
+})
+
+describe('alignOwn', () => {
+  const own = message({ isSender: true, text: 'hello there' })
+
+  test('off by default: no indent', () => {
+    for (const row of layOutMessage(own, 40).rows) expect('indent' in row).toBe(false)
+  })
+
+  test('own messages share a right-hand block edge and keep the sender', () => {
+    const { rows } = layOutMessage(own, 40, { alignOwn: true })
+    expect(rows[0]).toMatchObject({ kind: 'header', sender: 'You' })
+    const indents = rows.flatMap((r) =>
+      r.kind === 'body' || r.kind === 'header' ? [r.indent] : []
+    )
+    expect(indents.length).toBeGreaterThan(1)
+    expect(indents[0]).toBeGreaterThan(0)
+  })
+
+  test('own messages wrap narrower than the full width', () => {
+    const long = message({ isSender: true, text: 'word '.repeat(20).trim() })
+    const left = layOutMessage({ ...long, isSender: false }, 40).rows.length
+    expect(layOutMessage(long, 40, { alignOwn: true }).rows.length).toBeGreaterThan(left)
+  })
+
+  test('other people stay left-aligned', () => {
+    for (const row of layOutMessage(message({ text: 'hi' }), 40, { alignOwn: true }).rows) {
+      expect('indent' in row).toBe(false)
+    }
   })
 })

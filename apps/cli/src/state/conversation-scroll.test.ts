@@ -12,7 +12,9 @@ import type { MessageLayout } from '@/state/message-layout.ts'
 
 /** A layout of `height` rows: a header, then filler body rows. */
 function layout(messageId: string, height: number): MessageLayout {
-  const rows: MessageLayout['rows'] = [{ kind: 'header', sender: messageId, time: '09:00' }]
+  const rows: MessageLayout['rows'] = [
+    { kind: 'header', sender: messageId, senderId: messageId, own: false, time: '09:00' },
+  ]
   for (let i = 1; i < height; i += 1)
     rows.push({ kind: 'body', runs: [{ text: `${messageId}${i}` }] })
   return { messageId, rows }
@@ -44,7 +46,11 @@ describe('visibleRows', () => {
   })
 
   test('carries the row itself through', () => {
-    expect(visibleRows(even, 6, 0)[0]?.row).toEqual({ kind: 'header', sender: 'a', time: '09:00' })
+    expect(visibleRows(even, 6, 0)[0]?.row).toMatchObject({
+      kind: 'header',
+      sender: 'a',
+      time: '09:00',
+    })
   })
 
   test('offset is clamped so it never scrolls past the oldest row', () => {

@@ -317,6 +317,7 @@ Built-ins: `system` (dark/light via terminal mode, `systemThemeForMode`), `defau
 (`BUILTIN_THEMES`).
 User themes: partial JSON files in `<config dir>/themes/`; missing tokens inherit `DEFAULT_THEME`;
 values must be hex (`parseThemeFile`, `TOKEN_KEYS` in `resolve.ts`).
+A user theme's own `selectionBg`/`selectionFg` override the built-in selection colours (built-ins use the `muted` colour as the selection background).
 A theme picked in the TUI (picker or `t`) is saved to `view_state.theme_name` and beats `theme.name` in config on the next launch; an untouched session keeps following config.
 Components call `useTheme()` (`context.tsx`); never hardcode hex.
 Per-network accent colors come from `theme.networkColors`.
@@ -332,11 +333,15 @@ Sends go to the underlying chat (`SendParams.targetChatId`) while the optimistic
 ### Message layout and the row-exact viewport
 
 - `layOutMessage(s)` in `state/message-layout.ts` turns a message into `LayoutRow`s:
-  `header` (sender left, time right), `body` (styled runs), `blank` (separator, dropped in
+  `header` (sender, then the muted time right beside it), `body` (styled runs), `blank` (separator, dropped in
   compact), `image` (fixed `IMAGE_BLOCK_ROWS = 8` block), `divider` (`tone: 'date'` on a change of
   local day, `tone: 'unread'` above `unreadAnchorId`). Dividers sit at the top of the following
   message's block, so scroll maths needs no special case; the caret lands on the `header` row.
   The view words date dividers (`formatDayLabel`, `now` injected).
+- Own messages (`alignOwn`, on in the reducer and the view): wrapped at 70% of the width and
+  right-aligned via a per-row `indent`, sharing one left edge; image rows carry `own` and the view
+  shifts them by `blockCols - entry.cols`. Sender names are coloured per `senderId` (`nameColor`),
+  yours with `accent`.
 - Times and day keys use the local timezone (`formatTime`, `dayKey` in `message-format.ts`).
   Tests pin `TZ=UTC` via `bunfig.toml` + `test-setup.ts`.
 - Unread anchor: `openChat` (given `getState`) pages back, at most `MAX_UNREAD_PAGES = 10`,

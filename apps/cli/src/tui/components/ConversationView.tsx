@@ -110,6 +110,26 @@ function Divider({
   return <text style={{ fg: row.tone === 'unread' ? theme.accent : theme.muted }}>{line}</text>
 }
 
+/** Distinct mid-tone name colours that hold up on light and dark backgrounds. */
+const NAME_COLORS = [
+  '#e06c75',
+  '#d19a66',
+  '#c0b050',
+  '#7cc06a',
+  '#4fb8a8',
+  '#61afef',
+  '#a78bdb',
+  '#d070b8',
+]
+
+/** Your name takes the theme accent; everyone else gets a stable colour from their id. */
+function nameColor(row: Extract<LayoutRow, { kind: 'header' }>, accent: string): string {
+  if (row.own) return accent
+  let hash = 0
+  for (const ch of row.senderId) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0
+  return NAME_COLORS[hash % NAME_COLORS.length] ?? accent
+}
+
 /** One laid-out row, drawn inside the content column so that every line —
  *  header, body, wrapped continuation — starts at the same column. */
 function RowContent({
@@ -118,17 +138,21 @@ function RowContent({
   cache,
   blockCols,
   now,
+  selected,
 }: {
   row: LayoutRow
+  selected: boolean
   style: { fg?: string }
   cache: ImagePreviewCache | null
   blockCols: number
   now: Date
 }) {
+  const theme = useTheme()
   if (row.kind === 'blank') return <text> </text>
   if (row.kind === 'divider') return <Divider row={row} blockCols={blockCols} now={now} />
   if (row.kind === 'body') {
-    return <text style={style}>{row.runs.map((run, i) => renderRun(run, i))}</text>
+    const body = <text style={style}>{row.runs.map((run, i) => renderRun(run, i))}</text>
+    return row.indent ? <box style={{ marginLeft: row.indent }}>{body}</box> : body
   }
   if (row.kind === 'image') {
     // Ready pixels paint through the image-slice renderable, one 2-px band
@@ -139,6 +163,8 @@ function RowContent({
       cache !== null && blockCols > 0 ? cache.get(row.attachmentId, blockCols, row.of) : null
     if (entry?.status === 'ready') {
       if (row.slice >= entry.rows) return <text> </text>
+      // Your own images sit against the right edge, under your own text.
+      const shift = row.own === true ? Math.max(0, blockCols - entry.cols) : 0
       return (
         <image-slice
           attachmentId={row.attachmentId}
@@ -147,22 +173,22 @@ function RowContent({
           blockCols={blockCols}
           cache={cache}
           version={cache?.version ?? 0}
-          style={{ height: 1, width: '100%' }}
+          style={{ height: 1, width: shift > 0 ? entry.cols : '100%', marginLeft: shift }}
         />
       )
     }
     const hint = entry?.status === 'loading' ? ' …' : ''
     return <text style={style}>{row.slice === 0 ? `${row.placeholder}${hint}` : ' '}</text>
   }
-  // Header: sender hard left, timestamp hard right, a flex spacer between them
-  // so the time stays pinned to the pane edge across a resize.
+  // Header: sender, then the timestamp right beside it in a muted tone.
   return (
-    <box style={{ flexDirection: 'row' }}>
-      <text style={style}>
+    <box style={{ flexDirection: 'row', ...(row.indent ? { marginLeft: row.indent } : {}) }}>
+      <text style={selected ? style : { fg: nameColor(row, theme.accent) }}>
         <b>{row.sender}</b>
       </text>
-      <box style={{ flexGrow: 1 }} />
-      <text style={style}>{row.time}</text>
+      {row.time === '' ? null : (
+        <text style={selected ? style : { fg: theme.muted }}>{` ${row.time}`}</text>
+      )}
     </box>
   )
 }
@@ -228,6 +254,7 @@ export const ConversationView = memo(function ConversationView({
   const layouts = layOutMessages(messages, contentWidth, {
     separator: density !== 'compact',
     unreadAnchorId,
+    alignOwn: true,
   })
   const now = new Date()
   const total = totalRows(layouts)
@@ -315,6 +342,7 @@ export const ConversationView = memo(function ConversationView({
                   <RowContent
                     row={vr.row}
                     style={style}
+                    selected={selected}
                     cache={previewCache}
                     blockCols={contentWidth}
                     now={now}

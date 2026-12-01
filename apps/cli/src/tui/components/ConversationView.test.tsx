@@ -141,13 +141,12 @@ describe('ConversationView', () => {
     expect(frame).toContain('failed')
   })
 
-  test('puts the sender on its own line with the time to the right, body beneath', async () => {
+  test('puts the sender on its own line with the time right beside it, body beneath', async () => {
     const frame = await frameOf(conv({ messages: [msg('m1', 'hi there')] }))
-    const header = lineWith(frame, 'Grace  ') // the message header, not the chat title
+    const header = lineWith(frame, 'Grace 09') // the message header, not the chat title
     expect(header).toContain('09:05')
-    // Time is right-aligned: it ends against the pane's right edge, and nothing
-    // but padding sits between it and the sender.
-    expect(header.indexOf('09:05')).toBeGreaterThan(header.indexOf('Grace') + 'Grace'.length)
+    // The time sits directly after the name.
+    expect(header).toContain('Grace 09:05')
     expect(lineWith(frame, 'hi there')).not.toContain('09:05')
   })
 
@@ -159,7 +158,7 @@ describe('ConversationView', () => {
       10,
       12
     )
-    const nameColumn = textColumn(lineWith(frame, 'Grace  '))
+    const nameColumn = textColumn(lineWith(frame, 'Grace 09'))
     for (const token of ['alpha', 'charlie']) {
       expect(textColumn(lineWith(frame, token))).toBe(nameColumn)
     }
@@ -223,7 +222,7 @@ describe('ConversationView', () => {
       10,
       12
     )
-    expect(lineWith(frame, 'Grace  ')).toContain('›')
+    expect(lineWith(frame, 'Grace 09')).toContain('›')
     expect(lineWith(frame, 'alpha')).not.toContain('›')
   })
 })

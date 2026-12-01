@@ -66,6 +66,7 @@ function activeLayouts(state: AppState): MessageLayout[] {
     {
       separator: state.density !== 'compact',
       unreadAnchorId: state.unreadAnchor,
+      alignOwn: true,
     }
   )
 }

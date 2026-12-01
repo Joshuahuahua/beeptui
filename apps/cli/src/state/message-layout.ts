@@ -30,8 +30,15 @@ import { displayWidth, toGraphemes } from '@/state/text-width.ts'
 /** One drawn row. `header` is always a single row — the view flexes the sender
  *  left and the time right within it, and clips rather than wrapping. */
 export type LayoutRow =
-  | { kind: 'header'; sender: string; time: string }
-  | { kind: 'body'; runs: StyledRun[] }
+  | {
+      kind: 'header'
+      sender: string
+      senderId: string
+      own: boolean
+      time: string
+      indent?: number
+    }
+  | { kind: 'body'; runs: StyledRun[]; indent?: number }
   | { kind: 'blank' }
   /** A day boundary (`day` is a local `YYYY-MM-DD`; the view words it) or the
    *  first-unread marker. Part of the following message's block. */
@@ -47,6 +54,8 @@ export type LayoutRow =
       /** Which row of the block this is, 0-based, and the block height. */
       slice: number
       of: number
+      /** Sent by you: the view right-aligns the pixels under your own text. */
+      own?: boolean
     }
 
 /**
@@ -76,7 +85,12 @@ export interface LayoutOptions {
   showReceipt?: boolean
   /** The first message you had not read; an Unread divider goes above it. */
   unreadAnchorId?: string | null
+  /** Right-align messages you sent, chat-app style. Defaults to false. */
+  alignOwn?: boolean
 }
+
+/** Own messages wrap at this share of the width so they read as a right-hand block. */
+const OWN_WIDTH_SHARE = 0.7
 
 /** A grapheme carrying the style it inherited, so wrapping can cut anywhere
  *  without losing bold/italic/underline. */
@@ -281,11 +295,16 @@ export function layOutMessage(
   width: number,
   options: LayoutOptions = {}
 ): MessageLayout {
+  const own = options.alignOwn === true && message.isSender
+  const fullWidth = width
+  if (own) width = Math.min(width, Math.max(12, Math.floor(width * OWN_WIDTH_SHARE)))
   const sender = message.senderName ?? (message.isSender ? 'You' : message.senderId)
   const rows: LayoutRow[] = [
     {
       kind: 'header',
       sender,
+      senderId: message.senderId,
+      own: message.isSender,
       time: [
         formatTime(message.timestamp),
         options.showReceipt === false ? '' : readReceiptMarker(message),
@@ -315,6 +334,7 @@ export function layOutMessage(
         placeholder,
         slice,
         of: IMAGE_BLOCK_ROWS,
+        ...(own ? { own: true } : {}),
       })
     }
   }
@@ -323,6 +343,22 @@ export function layOutMessage(
   if (reactions.length > 0) {
     for (const wrapped of wrapAtoms(toAtoms([{ text: reactions }]), width)) {
       rows.push({ kind: 'body', runs: toRuns(wrapped) })
+    }
+  }
+  if (own) {
+    // One shared left edge for the whole block, so a wrapped message is flush
+    // left inside its right-aligned column rather than ragged on both sides.
+    const rowWidth = (row: LayoutRow): number =>
+      row.kind === 'body'
+        ? row.runs.reduce((n, run) => n + displayWidth(run.text), 0)
+        : row.kind === 'header'
+          ? displayWidth(row.sender) + (row.time === '' ? 0 : 1 + displayWidth(row.time))
+          : 0
+    const block = Math.max(1, ...rows.map(rowWidth))
+    const indent = Math.max(0, fullWidth - block)
+    for (const row of rows) {
+      if (row.kind === 'body') row.indent = indent
+      else if (row.kind === 'header') row.indent = indent
     }
   }
   if (options.separator === true) rows.push({ kind: 'blank' })
@@ -352,6 +388,7 @@ export function layOutMessages(
     const layout = layOutMessage(message, width, {
       separator: separator && i < messages.length - 1,
       showReceipt: i === receiptAt,
+      alignOwn: options.alignOwn === true,
     })
     const dividers: LayoutRow[] = []
     // A day divider marks a *change* of day, so a chat that sits entirely on one
