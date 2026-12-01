@@ -207,6 +207,8 @@ export function App({
 
   // Vim-style count prefix for the chat list (`5j`); reset by any non-digit key.
   const pendingCount = useRef('')
+  /** True when the emoji picker was opened with the `r` shortcut, so Esc closes it outright. */
+  const pickerFromShortcut = useRef(false)
 
   useKeyboard((key) => {
     // A child (Compose's Esc) already handled this key.
@@ -363,6 +365,7 @@ export function App({
       } else if (key.name === 'return' || key.name === 'enter') {
         const action = conversationActionsFor(selectSelectedMessage(s))[s.actionCursor]
         if (action?.id === 'react') {
+          pickerFromShortcut.current = false
           store.dispatch({ type: 'overlay/opened', overlay: 'emojiPicker' })
         } else if (action?.id === 'reply' && s.selectedMessageId !== null) {
           store.dispatch({ type: 'overlay/closed' })
@@ -378,7 +381,11 @@ export function App({
     // The limited emoji picker: ←/→ move, ⏎ reacts, Esc steps back to the menu.
     if (s.overlay === 'emojiPicker') {
       if (key.name === 'escape') {
-        store.dispatch({ type: 'overlay/opened', overlay: 'conversationActions' })
+        store.dispatch(
+          pickerFromShortcut.current
+            ? { type: 'overlay/closed' }
+            : { type: 'overlay/opened', overlay: 'conversationActions' }
+        )
       } else if (key.name === 'left' || key.sequence === 'h') {
         store.dispatch({ type: 'emojiPicker/moved', delta: -1 })
       } else if (key.name === 'right' || key.sequence === 'l') {
@@ -605,6 +612,7 @@ export function App({
         return
       }
       if (key.sequence === 'r') {
+        pickerFromShortcut.current = true
         store.dispatch({ type: 'overlay/opened', overlay: 'emojiPicker' })
         return
       }
