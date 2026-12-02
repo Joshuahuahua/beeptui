@@ -44,6 +44,8 @@ export type LayoutRow =
    *  first-unread marker. Part of the following message's block. */
   | { kind: 'divider'; tone: 'date'; day: string }
   | { kind: 'divider'; tone: 'unread' }
+  /** A merged chat's next message came from a different platform than the one before. */
+  | { kind: 'divider'; tone: 'platform'; label: string }
   | {
       kind: 'image'
       /** Download id (`assets.download`) — a block only exists when it has one. */
@@ -85,6 +87,9 @@ export interface LayoutOptions {
   showReceipt?: boolean
   /** The first message you had not read; an Unread divider goes above it. */
   unreadAnchorId?: string | null
+  /** Names the platform a message came from, for a merged chat. A divider marks each
+   *  change of platform; omitted for ordinary chats. */
+  platformOf?: ((message: MessageEntity) => string | undefined) | undefined
   /** Right-align messages you sent, chat-app style. Defaults to false. */
   alignOwn?: boolean
 }
@@ -397,6 +402,12 @@ export function layOutMessages(
     const day = dayKey(message.timestamp)
     if (previous !== undefined && day !== '' && day !== dayKey(previous.timestamp)) {
       dividers.push({ kind: 'divider', tone: 'date', day })
+    }
+    if (previous !== undefined && options.platformOf !== undefined) {
+      const platform = options.platformOf(message)
+      if (platform !== undefined && platform !== options.platformOf(previous)) {
+        dividers.push({ kind: 'divider', tone: 'platform', label: platform })
+      }
     }
     if (options.unreadAnchorId !== undefined && message.id === options.unreadAnchorId) {
       dividers.push({ kind: 'divider', tone: 'unread' })

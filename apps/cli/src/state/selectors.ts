@@ -1,7 +1,7 @@
 import { MERGED_NETWORK } from '@/beeper/types.ts'
 import type { ChatSummary } from '@/beeper/types.ts'
 import { MERGED_SCOPE_ID, RAIL_ARCHIVED_ID, RAIL_SETTINGS_ID } from '@/state/types.ts'
-import type { AppState, ConnectionState, MessageEntity } from '@/state/types.ts'
+import type { AppState, ConnectionState, MergeSource, MessageEntity } from '@/state/types.ts'
 import { htmlToPlainText } from '@/state/message-html.ts'
 
 /**
@@ -43,6 +43,19 @@ export function sendTargetIndex(state: AppState, chatId: string): number {
     (s) => s.accountId !== undefined && s.accountId === last.accountId
   )
   return Math.max(0, byAccount)
+}
+
+/** Maps a message to the platform of the merged-chat source it came from, or undefined
+ *  when there are fewer than two sources or the message matches none. */
+export function platformResolver(
+  sources: readonly MergeSource[] | undefined
+): ((message: MessageEntity) => string | undefined) | undefined {
+  if (sources === undefined || sources.length < 2) return undefined
+  return (message) =>
+    (
+      sources.find((s) => s.chatId === message.chatId) ??
+      sources.find((s) => s.accountId !== undefined && s.accountId === message.accountId)
+    )?.network
 }
 
 export function selectSendTarget(
@@ -206,6 +219,8 @@ export function selectTotalUnread(state: AppState): number {
 
 export interface ActiveConversation {
   chat: ChatSummary | null
+  /** The member platforms when the chat is merged. */
+  sources?: readonly MergeSource[] | undefined
   messages: MessageEntity[]
   hasMoreOlder: boolean
   olderCursor: string | null
@@ -236,6 +251,7 @@ export function selectActiveConversation(state: AppState): ActiveConversation {
   const window = state.messagesByChat[id]
   return {
     chat: state.chats[id] ?? null,
+    sources: state.mergeSources[id],
     messages: window?.items ?? [],
     hasMoreOlder: window?.hasMoreOlder ?? false,
     olderCursor: window?.olderCursor ?? null,

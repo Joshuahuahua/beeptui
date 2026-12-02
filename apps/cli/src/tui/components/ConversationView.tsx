@@ -1,6 +1,6 @@
 import { Fragment, memo, useSyncExternalStore, type ReactNode } from 'react'
 import { useTerminalDimensions } from '@opentui/react'
-import type { ActiveConversation } from '@/state/selectors.ts'
+import { platformResolver, type ActiveConversation } from '@/state/selectors.ts'
 import type { Density, MessageEntity } from '@/state/types.ts'
 import type { StyledRun } from '@/state/message-html.ts'
 import { layOutMessages, totalRows, type LayoutRow } from '@/state/message-layout.ts'
@@ -102,7 +102,12 @@ function Divider({
   now: Date
 }) {
   const theme = useTheme()
-  const label = row.tone === 'unread' ? 'Unread' : formatDayLabel(row.day, now)
+  const label =
+    row.tone === 'unread'
+      ? 'Unread'
+      : row.tone === 'platform'
+        ? `via ${row.label}`
+        : formatDayLabel(row.day, now)
   const text = ` ${label} `
   const rule = Math.max(2, blockCols - displayWidth(text))
   const left = Math.floor(rule / 2)
@@ -254,6 +259,7 @@ export const ConversationView = memo(function ConversationView({
   const layouts = layOutMessages(messages, contentWidth, {
     separator: density !== 'compact',
     unreadAnchorId,
+    platformOf: platformResolver(conversation.sources),
     alignOwn: true,
   })
   const now = new Date()

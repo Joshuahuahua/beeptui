@@ -1,7 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 import { reduce } from '@/state/reducer.ts'
 import { initialState, type AppState } from '@/state/types.ts'
-import { selectInboxRows, selectNetworkRail, selectSendTarget } from '@/state/selectors.ts'
+import {
+  platformResolver,
+  selectInboxRows,
+  selectNetworkRail,
+  selectSendTarget,
+} from '@/state/selectors.ts'
+import { layOutMessages } from '@/state/message-layout.ts'
 import { mapChat, MERGED_NETWORK } from '@/beeper/types.ts'
 import type { ChatSummary } from '@/beeper/types.ts'
 
@@ -127,5 +133,31 @@ describe('merged chats', () => {
     const m: ChatSummary = { ...merged, lastActivity: '2025-12-01' }
     const s = reduce(initialState, { type: 'chats/loaded', chats: [other, memberB, m, memberA] })
     expect(s.chatOrder).toEqual(['m1', 'o'])
+  })
+})
+
+describe('platform dividers', () => {
+  test('a divider marks each change of platform between messages', () => {
+    const at = (id: string, chatId: string) => ({
+      id,
+      chatId,
+      accountId: `acc-${chatId}`,
+      senderId: 'x',
+      timestamp: `2026-07-30T09:0${id}:00.000Z`,
+      sortKey: id,
+      isSender: false,
+      isUnread: false,
+      status: 'sent' as const,
+    })
+    const platformOf = platformResolver([
+      { chatId: 'a', network: 'Instagram', accountId: 'acc-a' },
+      { chatId: 'b', network: 'Facebook', accountId: 'acc-b' },
+    ])
+    const layouts = layOutMessages([at('1', 'a'), at('2', 'a'), at('3', 'b')], 40, { platformOf })
+    const labels = layouts.map((l) =>
+      l.rows.flatMap((r) => (r.kind === 'divider' && r.tone === 'platform' ? [r.label] : []))
+    )
+    expect(labels).toEqual([[], [], ['Facebook']])
+    expect(platformResolver([{ chatId: 'a', network: 'Instagram' }])).toBeUndefined()
   })
 })

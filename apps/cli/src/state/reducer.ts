@@ -18,6 +18,7 @@ import { muteOptionsFor } from '@/state/mute.ts'
 import { layOutMessages, totalRows, type MessageLayout } from '@/state/message-layout.ts'
 import {
   matchesFilter,
+  platformResolver,
   selectScopeOrder,
   selectSelectedMessage,
   sendTargetIndex,
@@ -71,6 +72,9 @@ function activeLayouts(state: AppState): MessageLayout[] {
     {
       separator: state.density !== 'compact',
       unreadAnchorId: state.unreadAnchor,
+      platformOf: platformResolver(
+        state.selectedChatId === null ? undefined : state.mergeSources[state.selectedChatId]
+      ),
       alignOwn: true,
     }
   )

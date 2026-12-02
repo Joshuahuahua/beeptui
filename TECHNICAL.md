@@ -336,7 +336,7 @@ Sends go to the underlying chat (`SendParams.targetChatId`) while the optimistic
 - `layOutMessage(s)` in `state/message-layout.ts` turns a message into `LayoutRow`s:
   `header` (sender, then the muted time right beside it), `body` (styled runs), `blank` (separator, dropped in
   compact), `image` (fixed `IMAGE_BLOCK_ROWS = 8` block), `divider` (`tone: 'date'` on a change of
-  local day, `tone: 'unread'` above `unreadAnchorId`). Dividers sit at the top of the following
+  local day, `tone: 'unread'` above `unreadAnchorId`, `tone: 'platform'` where a merged chat's next message comes from a different platform, shown as `via <network>`). Dividers sit at the top of the following
   message's block, so scroll maths needs no special case; the caret lands on the `header` row.
   The view words date dividers (`formatDayLabel`, `now` injected).
 - Own messages (`alignOwn`, on in the reducer and the view): wrapped at 70% of the width and
