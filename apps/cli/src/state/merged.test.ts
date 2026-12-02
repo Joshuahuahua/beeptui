@@ -85,7 +85,7 @@ describe('merged chats', () => {
     expect(selectSendTarget(s, 'm1')?.chatId).toBe('a')
   })
 
-  test('defaults to the platform of the last message you sent, until you Tab', () => {
+  test('defaults to the platform of the latest message, until you Tab', () => {
     const sent = (id: string, chatId: string, accountId: string, isSender: boolean) => ({
       id,
       chatId,
@@ -114,9 +114,10 @@ describe('merged chats', () => {
         { chatId: 'b', network: 'Facebook', accountId: 'acc-b' },
       ],
     })
-    expect(selectSendTarget(s, 'm1')?.network).toBe('Facebook')
-    s = reduce(s, { type: 'merge/targetCycled', chatId: 'm1' })
+    // The latest message (3) is an incoming one on Instagram.
     expect(selectSendTarget(s, 'm1')?.network).toBe('Instagram')
+    s = reduce(s, { type: 'merge/targetCycled', chatId: 'm1' })
+    expect(selectSendTarget(s, 'm1')?.network).toBe('Facebook')
   })
 
   test('merged chat ranks by newest member activity and hides its members', () => {
