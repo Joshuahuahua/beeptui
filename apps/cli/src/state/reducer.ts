@@ -16,7 +16,12 @@ import { conversationActionsFor, QUICK_REACTIONS, SETTINGS_ITEMS } from '@/state
 import { conversationContentWidth, offsetToShowMessage } from '@/state/conversation-scroll.ts'
 import { muteOptionsFor } from '@/state/mute.ts'
 import { layOutMessages, totalRows, type MessageLayout } from '@/state/message-layout.ts'
-import { matchesFilter, selectScopeOrder, selectSelectedMessage } from '@/state/selectors.ts'
+import {
+  matchesFilter,
+  selectScopeOrder,
+  selectSelectedMessage,
+  sendTargetIndex,
+} from '@/state/selectors.ts'
 
 /** Loaded messages of the active chat, or [] when none is selected. */
 function activeItems(state: AppState): readonly MessageEntity[] {
@@ -115,6 +120,10 @@ function assertNever(value: never): never {
 }
 
 // ── Chat ordering ───────────────────────────────────────────────────────
+
+function omitKey<T>(record: Record<string, T>, key: string): Record<string, T> {
+  return Object.fromEntries(Object.entries(record).filter(([k]) => k !== key))
+}
 
 /** Inbox order: most recent activity first; chats without activity sort last,
  *  ties broken by id for determinism.
@@ -729,14 +738,15 @@ export function reduce(state: AppState, event: AppEvent): AppState {
       return {
         ...state,
         mergeSources: { ...state.mergeSources, [event.chatId]: event.sources },
-        sendTargets: same ? state.sendTargets : { ...state.sendTargets, [event.chatId]: 0 },
+        // Dropping the choice lets the default (last-sent platform) apply.
+        sendTargets: same ? state.sendTargets : omitKey(state.sendTargets, event.chatId),
       }
     }
 
     case 'merge/targetCycled': {
       const count = state.mergeSources[event.chatId]?.length ?? 0
       if (count < 2) return state
-      const next = ((state.sendTargets[event.chatId] ?? 0) + 1) % count
+      const next = (sendTargetIndex(state, event.chatId) + 1) % count
       return { ...state, sendTargets: { ...state.sendTargets, [event.chatId]: next } }
     }
 

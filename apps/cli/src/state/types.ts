@@ -31,6 +31,8 @@ export const MERGED_SCOPE_ID = 'merged'
 export interface MergeSource {
   chatId: string
   network: string
+  /** The source chat's account, to match a sent message back to its platform. */
+  accountId?: string
 }
 
 /** Which pane has keyboard focus. Ordered outer→inner: the network rail (filter),

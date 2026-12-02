@@ -85,6 +85,40 @@ describe('merged chats', () => {
     expect(selectSendTarget(s, 'm1')?.chatId).toBe('a')
   })
 
+  test('defaults to the platform of the last message you sent, until you Tab', () => {
+    const sent = (id: string, chatId: string, accountId: string, isSender: boolean) => ({
+      id,
+      chatId,
+      accountId,
+      senderId: 'x',
+      timestamp: `2026-07-30T09:0${id}:00.000Z`,
+      sortKey: id,
+      isSender,
+      isUnread: false,
+    })
+    let s = reduce(loaded(), {
+      type: 'messages/loaded',
+      chatId: 'm1',
+      page: 'initial',
+      messages: [
+        sent('1', 'a', 'acc-a', true),
+        sent('2', 'b', 'acc-b', true),
+        sent('3', 'a', 'acc-a', false),
+      ],
+    })
+    s = reduce(s, {
+      type: 'merge/sourcesLoaded',
+      chatId: 'm1',
+      sources: [
+        { chatId: 'a', network: 'Instagram', accountId: 'acc-a' },
+        { chatId: 'b', network: 'Facebook', accountId: 'acc-b' },
+      ],
+    })
+    expect(selectSendTarget(s, 'm1')?.network).toBe('Facebook')
+    s = reduce(s, { type: 'merge/targetCycled', chatId: 'm1' })
+    expect(selectSendTarget(s, 'm1')?.network).toBe('Instagram')
+  })
+
   test('merged chat ranks by newest member activity and hides its members', () => {
     const memberA: ChatSummary = { ...plain, id: 'a', title: 'A', lastActivity: '2026-01-03' }
     const memberB: ChatSummary = { ...plain, id: 'b', title: 'B', lastActivity: '2026-01-01' }

@@ -28,13 +28,30 @@ export function chatScopeId(chat: ChatSummary): string {
 
 /** The platform a merged chat currently sends to, or null for a non-merged chat
  *  (or one whose sources haven't loaded yet). */
+/** Which source a merged chat sends to: the user's Tab choice, else the platform of the
+ *  last message you sent in the merge, else the first source. */
+export function sendTargetIndex(state: AppState, chatId: string): number {
+  const chosen = state.sendTargets[chatId]
+  if (chosen !== undefined) return chosen
+  const sources = state.mergeSources[chatId] ?? []
+  const items = state.messagesByChat[chatId]?.items ?? []
+  const last = items.findLast((m) => m.isSender && m.status !== 'failed')
+  if (last === undefined) return 0
+  const byChat = sources.findIndex((s) => s.chatId === last.chatId)
+  if (byChat >= 0) return byChat
+  const byAccount = sources.findIndex(
+    (s) => s.accountId !== undefined && s.accountId === last.accountId
+  )
+  return Math.max(0, byAccount)
+}
+
 export function selectSendTarget(
   state: AppState,
   chatId: string
 ): { chatId: string; network: string; index: number; count: number } | null {
   const sources = state.mergeSources[chatId]
   if (sources === undefined || sources.length === 0) return null
-  const index = Math.min(state.sendTargets[chatId] ?? 0, sources.length - 1)
+  const index = Math.min(sendTargetIndex(state, chatId), sources.length - 1)
   const source = sources[index]
   if (source === undefined) return null
   return { chatId: source.chatId, network: source.network, index, count: sources.length }

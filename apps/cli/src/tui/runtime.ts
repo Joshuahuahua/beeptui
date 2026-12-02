@@ -159,7 +159,8 @@ async function loadMergeSources(
   const results = await Promise.all(
     ids.map(async (id) => {
       try {
-        return { chatId: id, network: (await gateway.getChat(id)).network }
+        const source = await gateway.getChat(id)
+        return { chatId: id, network: source.network, accountId: source.accountId }
       } catch {
         return null
       }

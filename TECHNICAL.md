@@ -327,6 +327,7 @@ Per-network accent colors come from `theme.networkColors`.
 Beeper reports a merged chat as a `matrix`/`Beeper` chat with `merge.chatIDs` (the per-platform chats, retrievable by id but absent from the chat list).
 `mapChat` sets `network` to `Merged` and `mergedChatIds`; the rail gets a `merged` scope (`MERGED_SCOPE_ID`) that only lists them, and account scopes exclude them.
 Opening one resolves each source's network (`merge/sourcesLoaded`).
+The default target is the platform of the last message you sent in the merge (`sendTargetIndex`, matched on the source's `chatId` or `accountId`), else the first source.
 Tab in Conversation or Compose cycles the target (`merge/targetCycled`, `selectSendTarget`); the Compose title shows `→ <network>`.
 Sends go to the underlying chat (`SendParams.targetChatId`) while the optimistic message stays in the merged chat.
 
