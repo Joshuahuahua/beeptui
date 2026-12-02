@@ -56,53 +56,53 @@ JSX: `react-jsx` with `jsxImportSource: "@opentui/react"`.
 
 ### `apps/cli/src` map
 
-| Path                                                                                  | Role                                                                                 |
-| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `cli/index.ts`                                                                        | entry (`bin`); arg parsing, subcommands, `USAGE` text                                |
-| `cli/status.ts`, `cli/doctor.ts`                                                      | `status` and `doctor` output; `classifyEndpoint`, `runDoctor`                        |
-| `cli/login-preflight.ts`                                                              | refuses `login` when the endpoint cannot complete OAuth                              |
-| `beeper/client.ts`                                                                    | `BeeperAdapter`: the only place that talks to Beeper HTTP                            |
-| `beeper/types.ts`                                                                     | domain types: `ChatSummary`, `MessageSummary`, `Account`, `ServerInfo`               |
-| `beeper/errors.ts`                                                                    | `BeeperError` and `normalizeError` (typed `BeeperErrorKind`)                         |
-| `beeper/capabilities.ts`                                                              | `detectCapabilities(ServerInfo)`                                                     |
-| `beeper/watch.ts`, `watch-protocol.ts`                                                | WebSocket live events: `startWatch`, reconnect, event parsing                        |
-| `beeper/config.ts`                                                                    | `resolveConfig()`: endpoint, config.json parsing and validation                      |
-| `beeper/keychain.ts`                                                                  | `BEEPER_ACCESS_TOKEN` env then macOS Keychain read; `resolveToken`                   |
-| `beeper/oauth.ts`, `oauth-loopback.ts`                                                | OAuth 2.0 PKCE (S256), dynamic client registration, loopback server                  |
-| `beeper/auth-session.ts`                                                              | `login`, `logout`, `currentAccessToken`, `resolveActiveToken`                        |
-| `beeper/token-store.ts`                                                               | OAuth session persistence via `Bun.secrets` (`SecretStore` interface)                |
-| `beeper/secret-file-store.ts`                                                         | AES-256-GCM file fallback for headless Linux without a keyring                       |
-| `beeper/redact.ts`                                                                    | log/diagnostic redaction                                                             |
-| `beeper/fixtures.ts`                                                                  | synthetic data used by adapter tests                                                 |
-| `state/types.ts`                                                                      | `AppState`, `AppEvent`, `initialState`, constants (`MAX_MESSAGES_PER_CHAT`)          |
-| `state/reducer.ts`                                                                    | pure `reduce(state, event)`                                                          |
-| `state/store.ts`                                                                      | `createStore`: tiny observable wrapper over `reduce`                                 |
-| `state/selectors.ts`                                                                  | derived view data (`selectInboxRows`, `selectNetworkRail`, ...)                      |
-| `state/capabilities.ts`                                                               | `checkCapability(chat, 'reply'\|'archive'\|'react')`, shared notice text             |
-| `state/reactions.ts`                                                                  | action-menu items and quick reactions                                                |
-| `state/message-layout.ts`                                                             | message to exact rows (`layOutMessages`, `IMAGE_BLOCK_ROWS = 8`)                     |
-| `state/unread.ts`                                                                     | `findUnreadAnchor`: first unread inbound message, and whether older pages are needed |
-| `state/emoji-data.ts`                                                                 | emoji table and `searchEmoji` for the picker's `/` search                            |
-| `tui/clipboard-text.ts`                                                               | `writeClipboardText` (`y` yank): wl-copy, xclip, xsel, pbcopy over stdin             |
-| `state/conversation-scroll.ts`                                                        | viewport math and column geometry constants                                          |
-| `state/message-html.ts`                                                               | HTML to styled runs (`htmlToStyledLines`)                                            |
-| `state/message-format.ts`                                                             | time, size, attachment label, status marker                                          |
-| `state/text-width.ts`                                                                 | `displayWidth`, `toGraphemes` (wide-glyph aware)                                     |
-| `store/store.ts`, `schema.ts`, `persistence.ts`                                       | SQLite UI store, migrations, debounced write-through                                 |
-| `tui/launch.ts`                                                                       | composition root: wires adapter, store, watch, persistence, renderer                 |
-| `tui/runtime.ts`                                                                      | side effects: `bootstrap`, `openChat`, `submitSend`, `applyWatchEvent`, ...          |
-| `tui/app.tsx`                                                                         | root component: global key handler, layout, overlays                                 |
-| `tui/components/*.tsx`                                                                | panes and overlays (see section 5)                                                   |
-| `tui/keymap.ts`                                                                       | `KEYMAP` table, `resolveKey`, `applyKeymapOverrides`, `helpGroups`                   |
-| `tui/theme/`                                                                          | `theme.ts` (tokens, built-ins), `resolve.ts` (registry), `context.tsx`               |
-| `tui/compose-editor.ts`                                                               | pure compose-box editing logic                                                       |
-| `tui/navigation.ts`, `fuzzy.ts`, `message-search.ts`                                  | nav helpers, fuzzy chat search, local message search                                 |
-| `tui/image-decode.ts`, `image-scale.ts`, `image-preview-cache.ts`, `media-preview.ts` | image pipeline                                                                       |
-| `tui/os-open.ts`, `notify.ts`                                                         | open/save files, notifier command spawn and redacted args                            |
-| `tui/terminal-status.ts`                                                              | unread count in terminal title / tmux window name                                    |
-| `tui/demo.ts`, `demo-scenarios.ts`                                                    | synthetic `Gateway` and looping `--demo` scenarios                                   |
-| `tui/frame-profiler.ts`, `profile.ts`                                                 | perf tooling                                                                         |
-| `packaging/homebrew.ts`                                                               | Homebrew formula generator (fix the generator, never the tap output)                 |
+| Path                                                                                                                           | Role                                                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| `cli/index.ts`                                                                                                                 | entry (`bin`); arg parsing, subcommands, `USAGE` text                                |
+| `cli/status.ts`, `cli/doctor.ts`                                                                                               | `status` and `doctor` output; `classifyEndpoint`, `runDoctor`                        |
+| `cli/login-preflight.ts`                                                                                                       | refuses `login` when the endpoint cannot complete OAuth                              |
+| `beeper/client.ts`                                                                                                             | `BeeperAdapter`: the only place that talks to Beeper HTTP                            |
+| `beeper/types.ts`                                                                                                              | domain types: `ChatSummary`, `MessageSummary`, `Account`, `ServerInfo`               |
+| `beeper/errors.ts`                                                                                                             | `BeeperError` and `normalizeError` (typed `BeeperErrorKind`)                         |
+| `beeper/capabilities.ts`                                                                                                       | `detectCapabilities(ServerInfo)`                                                     |
+| `beeper/watch.ts`, `watch-protocol.ts`                                                                                         | WebSocket live events: `startWatch`, reconnect, event parsing                        |
+| `beeper/config.ts`                                                                                                             | `resolveConfig()`: endpoint, config.json parsing and validation                      |
+| `beeper/keychain.ts`                                                                                                           | `BEEPER_ACCESS_TOKEN` env then macOS Keychain read; `resolveToken`                   |
+| `beeper/oauth.ts`, `oauth-loopback.ts`                                                                                         | OAuth 2.0 PKCE (S256), dynamic client registration, loopback server                  |
+| `beeper/auth-session.ts`                                                                                                       | `login`, `logout`, `currentAccessToken`, `resolveActiveToken`                        |
+| `beeper/token-store.ts`                                                                                                        | OAuth session persistence via `Bun.secrets` (`SecretStore` interface)                |
+| `beeper/secret-file-store.ts`                                                                                                  | AES-256-GCM file fallback for headless Linux without a keyring                       |
+| `beeper/redact.ts`                                                                                                             | log/diagnostic redaction                                                             |
+| `beeper/fixtures.ts`                                                                                                           | synthetic data used by adapter tests                                                 |
+| `state/types.ts`                                                                                                               | `AppState`, `AppEvent`, `initialState`, constants (`MAX_MESSAGES_PER_CHAT`)          |
+| `state/reducer.ts`                                                                                                             | pure `reduce(state, event)`                                                          |
+| `state/store.ts`                                                                                                               | `createStore`: tiny observable wrapper over `reduce`                                 |
+| `state/selectors.ts`                                                                                                           | derived view data (`selectInboxRows`, `selectNetworkRail`, ...)                      |
+| `state/capabilities.ts`                                                                                                        | `checkCapability(chat, 'reply'\|'archive'\|'react')`, shared notice text             |
+| `state/reactions.ts`                                                                                                           | action-menu items and quick reactions                                                |
+| `state/message-layout.ts`                                                                                                      | message to exact rows (`layOutMessages`, `IMAGE_BLOCK_ROWS = 8`)                     |
+| `state/unread.ts`                                                                                                              | `findUnreadAnchor`: first unread inbound message, and whether older pages are needed |
+| `state/emoji-data.ts`                                                                                                          | emoji table and `searchEmoji` for the picker's `/` search                            |
+| `tui/clipboard-text.ts`                                                                                                        | `writeClipboardText` (`y` yank, stdin) and `readClipboardText` (Ctrl+V text paste)   |
+| `state/conversation-scroll.ts`                                                                                                 | viewport math and column geometry constants                                          |
+| `state/message-html.ts`                                                                                                        | HTML to styled runs (`htmlToStyledLines`)                                            |
+| `state/message-format.ts`                                                                                                      | time, size, attachment label, status marker                                          |
+| `state/text-width.ts`                                                                                                          | `displayWidth`, `toGraphemes` (wide-glyph aware)                                     |
+| `store/store.ts`, `schema.ts`, `persistence.ts`                                                                                | SQLite UI store, migrations, debounced write-through                                 |
+| `tui/launch.ts`                                                                                                                | composition root: wires adapter, store, watch, persistence, renderer                 |
+| `tui/runtime.ts`                                                                                                               | side effects: `bootstrap`, `openChat`, `submitSend`, `applyWatchEvent`, ...          |
+| `tui/app.tsx`                                                                                                                  | root component: global key handler, layout, overlays                                 |
+| `tui/components/*.tsx`                                                                                                         | panes and overlays (see section 5)                                                   |
+| `tui/keymap.ts`                                                                                                                | `KEYMAP` table, `resolveKey`, `applyKeymapOverrides`, `helpGroups`                   |
+| `tui/theme/`                                                                                                                   | `theme.ts` (tokens, built-ins), `resolve.ts` (registry), `context.tsx`               |
+| `tui/compose-editor.ts`                                                                                                        | pure compose-box editing logic                                                       |
+| `tui/navigation.ts`, `fuzzy.ts`, `message-search.ts`                                                                           | nav helpers, fuzzy chat search, local message search                                 |
+| `tui/image-decode.ts`, `image-scale.ts`, `image-pipeline.ts`, `image-worker*.ts`, `image-preview-cache.ts`, `media-preview.ts` | image pipeline                                                                       |
+| `tui/os-open.ts`, `notify.ts`                                                                                                  | open/save files, notifier command spawn and redacted args                            |
+| `tui/terminal-status.ts`                                                                                                       | unread count in terminal title / tmux window name                                    |
+| `tui/demo.ts`, `demo-scenarios.ts`                                                                                             | synthetic `Gateway` and looping `--demo` scenarios                                   |
+| `tui/frame-profiler.ts`, `profile.ts`                                                                                          | perf tooling                                                                         |
+| `packaging/homebrew.ts`                                                                                                        | Homebrew formula generator (fix the generator, never the tap output)                 |
 
 ## 3. Architecture
 
@@ -381,6 +381,14 @@ Inside tmux it needs `allow-passthrough on` and a kitty-family outer terminal (a
 `queryTmuxHost`), and each escape is wrapped in a tmux DCS envelope (`wrapForTmux`).
 GNU screen stays on cells. `BEEPTUI_IMAGES=cells|kitty` overrides.
 Everything else keeps half-blocks (`docs/DECISIONS.md` 2026-08-07, 2026-12-01).
+Decode + fit + scale (`image-pipeline.ts`, pure) run in a short-lived Worker per job
+(`image-worker.ts`, driven by `image-worker-client.ts`), so a big JPEG never freezes the UI.
+Tests use the in-thread default runner.
+The compiled binary embeds the worker as an extra entrypoint
+(`bun build src/cli/index.ts src/tui/image-worker.ts --compile`); `workerUrl()` resolves it.
+The viewer popup (`v`) asks the cache with `priority` (front of the queue); closing it calls
+`cancelPriority()`, which terminates a running decode and drops the entry.
+The download itself is not abortable; its result is discarded.
 Opening attachments copies extension-less blobs to a typed temp name first.
 
 ### Yank and notifications
@@ -396,6 +404,8 @@ Esc, q, v or ⏎ close it.
 ### Pasting images into compose (`tui/clipboard-image.ts`)
 
 Ctrl+V in compose reads a PNG or JPEG off the Linux clipboard (`wl-paste`, then `xclip`; macOS later).
+If there is no image it falls back to plain text (`readClipboardText`: wl-paste, xclip, xsel, pbpaste) inserted at the cursor.
+`onPasteImage` resolves to `{ image: true }`, `{ text }`, or a failure reason (shown as a notice).
 The bytes land in `state.pendingImages[chatId]` (memory only, 10 MB cap) and an `[Image]` token is inserted at the cursor.
 Deleting the token drops the image.
 Beeper takes one attachment per message, so a second paste is refused with a notice.
