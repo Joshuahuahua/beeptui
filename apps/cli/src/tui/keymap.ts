@@ -12,7 +12,7 @@ export type Command =
   | 'top'
   | 'bottom'
   | 'compose'
-  | 'select-message'
+  | 'view-image'
   | 'retry'
   | 'archive-chat'
   | 'mute-chat'
@@ -102,8 +102,8 @@ export const KEYMAP: readonly Binding[] = [
   {
     keys: ['v'],
     display: 'v',
-    command: 'select-message',
-    description: 'Re-anchor the cursor at the newest message',
+    command: 'view-image',
+    description: 'View the selected image enlarged',
     context: 'conversation',
   },
   {

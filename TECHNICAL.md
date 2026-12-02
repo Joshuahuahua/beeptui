@@ -390,6 +390,9 @@ argv) and shows a notice with the result.
 `shouldNotify` (`tui/notify.ts`) skips muted chats.
 The reaction picker's `/` opens an `emojiSearch` overlay (type, or paste an emoji).
 
+`v` on a message with an image opens the `imageViewer` overlay (`tui/components/ImageViewer.tsx`): a centered popup that asks the same `ImagePreviewCache` for a larger block (terminal size minus margins), so kitty and cell rendering both work.
+Esc, q, v or ⏎ close it.
+
 ### Pasting images into compose (`tui/clipboard-image.ts`)
 
 Ctrl+V in compose reads a PNG or JPEG off the Linux clipboard (`wl-paste`, then `xclip`; macOS later).

@@ -128,11 +128,18 @@ export class ImagePreviewCache {
       if (bytes.byteLength > this.#io.maxFileBytes) return { status: 'failed' }
       const decoded = decodeImage(bytes)
       if (decoded === null) return { status: 'failed' }
-      const fit = fitToBlock(decoded, blockCols, blockRows)
       const kitty = this.#kitty
-      if (kitty !== null && kitty.enabled && kitty.canShow(fit.cols, fit.rows)) {
+      // With real pixels the terminal's actual cell shape decides the fit, so the image
+      // fills the block without being squashed or stretched.
+      const cell = kitty !== null && kitty.enabled ? kitty.cellPixels() : null
+      const fit = fitToBlock(
+        decoded,
+        blockCols,
+        blockRows,
+        cell === null ? undefined : cell.height / cell.width
+      )
+      if (kitty !== null && cell !== null && kitty.canShow(fit.cols, fit.rows)) {
         // Real pixels: scaled to the size the block displays at, then handed to the terminal.
-        const cell = kitty.cellPixels()
         const width = fit.cols * cell.width
         const height = fit.rows * cell.height
         const id = kitty.transmit({

@@ -15,7 +15,12 @@ import {
 } from '@/state/selectors.ts'
 import { checkCapability } from '@/state/capabilities.ts'
 import { NARROW_WIDTH, conversationCapacity } from '@/state/conversation-scroll.ts'
-import { conversationActionsFor, QUICK_REACTIONS, SETTINGS_ITEMS } from '@/state/reactions.ts'
+import {
+  conversationActionsFor,
+  firstImageAttachment,
+  QUICK_REACTIONS,
+  SETTINGS_ITEMS,
+} from '@/state/reactions.ts'
 import { RAIL_ARCHIVED_ID, RAIL_SETTINGS_ID } from '@/state/types.ts'
 import { edgeSelection, moveSelection } from '@/tui/navigation.ts'
 import { helpGroups, KEYMAP, resolveCommand, resolveKey, type Binding } from '@/tui/keymap.ts'
@@ -28,6 +33,7 @@ import { muteOptionsFor, type MuteOption } from '@/state/mute.ts'
 import { SettingsMenu } from '@/tui/components/SettingsMenu.tsx'
 import { ThemePicker } from '@/tui/components/ThemePicker.tsx'
 import { StatusBar } from '@/tui/components/StatusBar.tsx'
+import { ImageViewer } from '@/tui/components/ImageViewer.tsx'
 import { ConversationView, type ConversationMenu } from '@/tui/components/ConversationView.tsx'
 import type { ImagePreviewCache } from '@/tui/image-preview-cache.ts'
 import { searchEmoji } from '@/state/emoji-data.ts'
@@ -355,6 +361,20 @@ export function App({
       return
     }
 
+    if (s.overlay === 'imageViewer') {
+      // Esc, q, v or ⏎ dismiss; the popup is view-only.
+      if (
+        key.name === 'escape' ||
+        key.name === 'return' ||
+        key.name === 'enter' ||
+        key.sequence === 'q' ||
+        key.sequence === 'v'
+      ) {
+        store.dispatch({ type: 'overlay/closed' })
+      }
+      return
+    }
+
     if (s.overlay === 'conversationActions') {
       if (key.name === 'escape') {
         store.dispatch({ type: 'overlay/closed' })
@@ -673,10 +693,13 @@ export function App({
       case 'bottom':
         store.dispatch({ type: 'messageSelection/moved', delta: conv.messages.length })
         break
-      case 'select-message':
-        // `v` re-anchors the cursor at the newest message (selection is otherwise
-        // always on in the conversation).
-        store.dispatch({ type: 'messageSelection/started' })
+      case 'view-image':
+        // `v` pops the selected message's image up enlarged in the middle of the screen.
+        if (firstImageAttachment(selectSelectedMessage(s)) !== null) {
+          store.dispatch({ type: 'overlay/opened', overlay: 'imageViewer' })
+        } else {
+          store.dispatch({ type: 'notice/shown', message: 'No image on the selected message.' })
+        }
         break
       case 'open':
         // ⏎ opens the action menu on the selected message (the "dropdown").
@@ -771,6 +794,9 @@ export function App({
     ) : state.overlay === 'themePicker' ? (
       <ThemePicker names={themeNames} cursor={state.themeCursor} active={state.themeName} />
     ) : null
+
+  const viewedImage =
+    state.overlay === 'imageViewer' ? firstImageAttachment(selectSelectedMessage(state)) : null
 
   const overlayPane =
     state.overlay === 'help' ? (
@@ -871,6 +897,13 @@ export function App({
           notice={state.notice}
           keyHint={keyHint}
         />
+        {viewedImage !== null ? (
+          <ImageViewer
+            attachmentId={viewedImage.id}
+            fileName={viewedImage.fileName}
+            cache={previewCache}
+          />
+        ) : null}
       </box>
     </ThemeProvider>
   )

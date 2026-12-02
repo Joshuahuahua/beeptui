@@ -35,6 +35,15 @@ export function conversationActionsFor(
   return CONVERSATION_ACTIONS.filter((a) => a.id !== 'open' || openable)
 }
 
+/** The first viewable image on a message: image-kind with a download id.
+ *  The same precondition the inline block and `v` (view image) both use. */
+export function firstImageAttachment(
+  message: { attachments?: readonly AttachmentSummary[] | undefined } | null
+): (AttachmentSummary & { id: string }) | null {
+  const found = message?.attachments?.find((a) => a.kind === 'image' && a.id !== undefined)
+  return found?.id === undefined ? null : { ...found, id: found.id }
+}
+
 /** An entry in the Settings flyout (Net rail → Settings). */
 export interface SettingsItem {
   id: 'theme'

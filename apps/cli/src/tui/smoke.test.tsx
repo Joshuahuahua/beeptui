@@ -412,8 +412,6 @@ describe('golden-path smoke', () => {
     await h.mockInput.pressKey('RETURN')
     await h.settle()
 
-    await h.mockInput.pressKey('v') // enter selection (newest message)
-    await h.settle()
     await h.mockInput.pressKey('a') // reply → focus compose
     await h.settle()
 
@@ -439,8 +437,6 @@ describe('golden-path smoke', () => {
     await h.settle()
     expect(h.captureCharFrame()).toContain('engineering')
 
-    await h.mockInput.pressKey('v') // select
-    await h.settle()
     await h.mockInput.pressKey('a') // reply attempt
     await h.settle()
 
@@ -454,8 +450,6 @@ describe('golden-path smoke', () => {
     await h.mockInput.pressKey('RETURN')
     await h.settle()
 
-    await h.mockInput.pressKey('v') // select newest (m2 has an attachment)
-    await h.settle()
     await h.mockInput.pressKey('o') // open it
     await h.settle()
 
@@ -470,6 +464,21 @@ describe('golden-path smoke', () => {
     frame = h.captureCharFrame()
     expect(frame).toContain('Saved diagram.png to Downloads')
     expect(frame).not.toContain('/cache/beeper')
+  })
+
+  test('v opens the enlarged image popup on an image message and v again closes it', async () => {
+    const h = await harness()
+    await h.mockInput.pressKey('RETURN')
+    await h.settle()
+
+    await h.mockInput.pressKey('v')
+    await h.settle()
+    expect(h.store.getState().overlay).toBe('imageViewer')
+    expect(h.captureCharFrame()).toContain('diagram.png')
+
+    await h.mockInput.pressKey('v')
+    await h.settle()
+    expect(h.store.getState().overlay).toBe('none')
   })
 
   test('the conversation viewport draws exactly the rows capacity promises', async () => {

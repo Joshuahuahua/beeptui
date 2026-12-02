@@ -20,16 +20,18 @@ const CELL_HEIGHT_TO_WIDTH = 2
 export function fitToBlock(
   image: { width: number; height: number },
   blockCols: number,
-  blockRows: number
+  blockRows: number,
+  /** Cell height ÷ width in pixels; the default assumes the usual 2. */
+  cellAspect: number = CELL_HEIGHT_TO_WIDTH
 ): BlockFit {
   const aspect = Math.max(image.width, 1) / Math.max(image.height, 1)
   // Fill the block height; derive the cols that keep the visual aspect.
   let rows = Math.max(blockRows, 1)
-  let cols = Math.round(aspect * CELL_HEIGHT_TO_WIDTH * rows)
+  let cols = Math.round(aspect * cellAspect * rows)
   if (cols > blockCols) {
     // Too wide: pin to the block width and shrink the rows instead.
     cols = Math.max(blockCols, 1)
-    rows = Math.round(cols / (aspect * CELL_HEIGHT_TO_WIDTH))
+    rows = Math.round(cols / (aspect * cellAspect))
   }
   return { cols: Math.min(Math.max(cols, 1), Math.max(blockCols, 1)), rows: Math.max(rows, 1) }
 }

@@ -48,6 +48,8 @@ export type Overlay =
   | 'messageSearch'
   /** The ENTER action menu on the selected message ("dropdown"). */
   | 'conversationActions'
+  /** The enlarged-image popup for the selected message's image (`v`). */
+  | 'imageViewer'
   /** The limited emoji picker reached from the action menu's React option. */
   | 'emojiPicker'
   /** Free emoji search, reached with `/` from the emoji picker. */
