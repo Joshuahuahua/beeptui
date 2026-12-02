@@ -361,6 +361,8 @@ export type AppEvent =
       timestamp: string
       /** When present, this send is a reply to the given message id. */
       replyToId?: string
+      /** Merged chats: the underlying chat the send is delivered to. */
+      targetChatId?: string
     }
   | { type: 'send/succeeded'; chatId: string; clientId: string }
   | { type: 'send/failed'; chatId: string; clientId: string }

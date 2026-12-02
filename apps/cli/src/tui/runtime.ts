@@ -256,6 +256,7 @@ export async function submitSend(
     text: params.text,
     timestamp: params.timestamp,
     ...(params.replyToId !== undefined ? { replyToId: params.replyToId } : {}),
+    ...(params.targetChatId !== undefined ? { targetChatId: params.targetChatId } : {}),
   })
   dispatch({ type: 'draft/changed', chatId: params.chatId, text: '' })
   if (params.image !== undefined) dispatch({ type: 'image/cleared', chatId: params.chatId })

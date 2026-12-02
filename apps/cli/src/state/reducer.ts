@@ -605,11 +605,14 @@ export function reduce(state: AppState, event: AppEvent): AppState {
     }
 
     case 'send/requested': {
+      // A merged-chat send is stamped with the source it goes to, so the latest-message
+      // default for the send platform stays on it instead of falling back to the first.
+      const source = state.mergeSources[event.chatId]?.find((s) => s.chatId === event.targetChatId)
       const pending: MessageEntity = {
         id: event.clientId,
         clientId: event.clientId,
-        chatId: event.chatId,
-        accountId: state.chats[event.chatId]?.accountId ?? '',
+        chatId: source?.chatId ?? event.chatId,
+        accountId: source?.accountId ?? state.chats[event.chatId]?.accountId ?? '',
         senderId: 'me',
         timestamp: event.timestamp,
         sortKey: '',
