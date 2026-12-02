@@ -1,8 +1,20 @@
 import { describe, expect, test } from 'bun:test'
 import { testRender } from '@opentui/react/test-utils'
+import { rgbToHex } from '@opentui/core'
+import type { CapturedFrame } from '@opentui/core'
 import { Compose, type ComposeProps } from '@/tui/components/Compose.tsx'
 
 const noop = () => {}
+
+/** Foreground hex of the first span whose text contains `needle`. */
+function fgOfSpanWith(frame: CapturedFrame, needle: string): string | null {
+  for (const line of frame.lines) {
+    for (const span of line.spans) {
+      if (span.text.includes(needle)) return rgbToHex(span.fg).toLowerCase().slice(0, 7)
+    }
+  }
+  return null
+}
 
 function props(over: Partial<ComposeProps> = {}): ComposeProps {
   return {
@@ -109,5 +121,17 @@ describe('reply mode', () => {
     expect(frame).toContain('Replying in thread ●')
     expect(frame).not.toContain('Compose ●')
     expect(frame).toContain('Replying to Grace')
+  })
+
+  test('the platform in the title takes its colour only while focused', async () => {
+    for (const focused of [true, false]) {
+      const { renderOnce, captureCharFrame, captureSpans } = await testRender(
+        <Compose {...props({ focused, targetLabel: 'Instagram', targetColor: '#ff0000' })} />,
+        { width: 60, height: 6 }
+      )
+      await renderOnce()
+      expect(captureCharFrame()).toContain('Compose → Instagram')
+      expect(fgOfSpanWith(captureSpans(), 'Instagram') === '#ff0000').toBe(focused)
+    }
   })
 })

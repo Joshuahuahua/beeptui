@@ -11,6 +11,8 @@ export interface ComposeProps {
   hasFailedSend: boolean
   /** Platform a merged chat will send to, shown in the title. Null for ordinary chats. */
   targetLabel?: string | null
+  /** Colour for the platform name in the title while focused (the network's colour). */
+  targetColor?: string | undefined
   /** Present when Tab is claimed by the app (merged chat): Compose then ignores Tab
    *  instead of blurring. */
   onTab?: (() => void) | undefined
@@ -50,6 +52,7 @@ export function Compose({
   focused,
   hasFailedSend,
   targetLabel = null,
+  targetColor,
   onTab,
   replyContext,
   hasImage = false,
@@ -130,14 +133,23 @@ export function Compose({
   const shown = focused ? text.slice(0, cursor) + CARET + text.slice(cursor) : text
   const lines = shown.length > 0 ? shown.split('\n') : ['']
   const showPlaceholder = !focused && text.length === 0
+  const mode = editing ? 'Editing message' : replyContext ? 'Replying in thread' : 'Compose'
+  // A border title is one colour, so the platform name is repainted over it. The title
+  // text starts two cells in (corner, rule); absolute offsets begin inside the border, and the name follows `<mode> → `.
+  const targetOverlay =
+    focused && targetLabel !== null && targetColor !== undefined ? (
+      <text
+        style={{ position: 'absolute', top: -1, left: 1 + `${mode} → `.length, fg: targetColor }}
+      >
+        {targetLabel}
+      </text>
+    ) : null
 
   return (
     <box
       // The title carries the mode: a reply in progress is a different thing
       // from a fresh message, and the quoted line alone was easy to miss.
-      title={`${
-        editing ? 'Editing message' : replyContext ? 'Replying in thread' : 'Compose'
-      }${targetLabel !== null ? ` → ${targetLabel}` : ''}${focused ? ' ●' : ''}`}
+      title={`${mode}${targetLabel !== null ? ` → ${targetLabel}` : ''}${focused ? ' ●' : ''}`}
       border
       borderColor={focused ? theme.borderFocused : theme.border}
       style={{
@@ -148,6 +160,7 @@ export function Compose({
         paddingRight: 1,
       }}
     >
+      {targetOverlay}
       {editing ? (
         <text style={{ fg: theme.accent }}>
           {'✎ Editing your message  (⏎ to save, Esc to cancel)'}

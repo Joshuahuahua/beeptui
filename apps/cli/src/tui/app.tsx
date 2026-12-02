@@ -26,7 +26,7 @@ import { edgeSelection, moveSelection } from '@/tui/navigation.ts'
 import { helpGroups, KEYMAP, resolveCommand, resolveKey, type Binding } from '@/tui/keymap.ts'
 import { searchChats } from '@/tui/fuzzy.ts'
 import type { Store } from '@/state/store.ts'
-import { InboxPane, type NetworkColors } from '@/tui/components/InboxPane.tsx'
+import { InboxPane, networkColor, type NetworkColors } from '@/tui/components/InboxPane.tsx'
 import { NetworkRail } from '@/tui/components/NetworkRail.tsx'
 import { MuteMenu } from '@/tui/components/MuteMenu.tsx'
 import { muteOptionsFor, type MuteOption } from '@/state/mute.ts'
@@ -742,6 +742,9 @@ export function App({
       editing={editTarget !== null}
       focused={focus === 'compose'}
       targetLabel={sendTarget?.network ?? null}
+      targetColor={
+        sendTarget !== null ? networkColor(sendTarget.network, networkColors) : undefined
+      }
       onTab={sendTarget !== null ? () => {} : undefined}
       hasFailedSend={failedSend !== null}
       replyContext={replyContext}
