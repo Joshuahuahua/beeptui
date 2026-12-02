@@ -14,9 +14,10 @@
  * as the scale is done.
  */
 
-import { decodeImage } from '@/tui/image-decode.ts'
+import { buildPreviewPixels } from '@/tui/image-pipeline.ts'
+import type { PreviewRun, PreviewRunner } from '@/tui/image-worker-client.ts'
+import { MAX_PLACEHOLDER_CELLS } from '@/tui/kitty-graphics.ts'
 import type { KittyImages } from '@/tui/kitty-images.ts'
-import { fitToBlock, scaleRgba } from '@/tui/image-scale.ts'
 import { toLocalPath } from '@/tui/os-open.ts'
 
 export type PreviewEntry =
@@ -45,8 +46,31 @@ interface PreviewIo {
   capacity?: number
   /** When present and enabled, images are sent to the terminal as real pixels. */
   kitty?: KittyImages
+  /** Where decode + scale run. Defaults to the calling thread (tests); the app passes a
+   *  worker runner so a big image never freezes the UI. */
+  run?: PreviewRunner
   /** Refuse files larger than this many bytes before decoding. */
   maxFileBytes?: number
+}
+
+/** One unit of queued work, cancellable at any stage. */
+interface Job {
+  cancelled: boolean
+  /** Entry key this job fills. */
+  key: string
+  /** Kills a running decode. */
+  abort?: () => void
+  run(): Promise<void>
+}
+
+const inlineRunner: PreviewRunner = (job) => {
+  let result = null
+  try {
+    result = buildPreviewPixels(job)
+  } catch {
+    // fall through to a failed entry
+  }
+  return { result: Promise.resolve(result), cancel: () => {} } satisfies PreviewRun
 }
 
 const DEFAULT_CONCURRENCY = 2
@@ -55,11 +79,14 @@ const DEFAULT_MAX_FILE_BYTES = 25 * 1024 * 1024
 
 export class ImagePreviewCache {
   #io: Required<Omit<PreviewIo, 'kitty'>>
+  /** Jobs by entry key while loading, so a priority entry can be cancelled. */
+  #jobs = new Map<string, Job>()
+  #priority = new Set<string>()
   #kitty: KittyImages | null
   /** Keyed by `${attachmentId}@${blockCols}x${blockRows}` — a resize changes
    *  the target grid, so each geometry is its own entry (LRU keeps it sane). */
   #entries = new Map<string, PreviewEntry>()
-  #queue: Array<() => Promise<void>> = []
+  #queue: Job[] = []
   #inFlight = 0
   #listeners = new Set<() => void>()
   #version = 0
@@ -75,12 +102,19 @@ export class ImagePreviewCache {
       concurrency: io.concurrency ?? DEFAULT_CONCURRENCY,
       capacity: io.capacity ?? DEFAULT_CAPACITY,
       maxFileBytes: io.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES,
+      run: io.run ?? inlineRunner,
     }
   }
 
   /** Current entry for this attachment at this block geometry, starting the
    *  pipeline on first ask. Synchronous — safe to call from a render pass. */
-  get(attachmentId: string, blockCols: number, blockRows: number): PreviewEntry {
+  get(
+    attachmentId: string,
+    blockCols: number,
+    blockRows: number,
+    /** Jump the queue and make the entry cancellable via `cancelPriority` (the viewer popup). */
+    priority = false
+  ): PreviewEntry {
     const key = `${attachmentId}@${blockCols}x${blockRows}`
     const existing = this.#entries.get(key)
     if (existing !== undefined) {
@@ -91,10 +125,21 @@ export class ImagePreviewCache {
     }
     const entry: PreviewEntry = { status: 'loading' }
     this.#store(key, entry)
-    this.#enqueue(async () => {
-      this.#store(key, await this.#produce(attachmentId, blockCols, blockRows))
-      this.#notify()
-    })
+    const job: Job = {
+      cancelled: false,
+      key,
+      run: async () => {
+        const produced = await this.#produce(job, attachmentId, blockCols, blockRows)
+        // Cancelled mid-flight: the entry is gone and nobody is waiting on it.
+        if (job.cancelled) return
+        this.#jobs.delete(key)
+        this.#store(key, produced)
+        this.#notify()
+      },
+    }
+    this.#jobs.set(key, job)
+    if (priority) this.#priority.add(key)
+    this.#enqueue(job, priority)
     return entry
   }
 
@@ -111,6 +156,20 @@ export class ImagePreviewCache {
     this.#notify()
   }
 
+  /** Cancel every still-loading priority entry (the viewer was closed): kills a running
+   *  decode, skips queued work, and forgets the entry so a later ask starts fresh. */
+  cancelPriority(): void {
+    for (const key of this.#priority) {
+      const job = this.#jobs.get(key)
+      if (job === undefined) continue
+      job.cancelled = true
+      job.abort?.()
+      this.#jobs.delete(key)
+      this.#drop(key)
+    }
+    this.#priority.clear()
+  }
+
   /** Re-render hook; returns unsubscribe. */
   subscribe(listener: () => void): () => void {
     this.#listeners.add(listener)
@@ -118,55 +177,51 @@ export class ImagePreviewCache {
   }
 
   async #produce(
+    job: Job,
     attachmentId: string,
     blockCols: number,
     blockRows: number
   ): Promise<PreviewEntry> {
     try {
       const { localPath } = await this.#io.download(attachmentId)
+      if (job.cancelled) return { status: 'failed' }
       const bytes = await this.#io.readFile(localPath)
-      if (bytes.byteLength > this.#io.maxFileBytes) return { status: 'failed' }
-      const decoded = decodeImage(bytes)
-      if (decoded === null) return { status: 'failed' }
+      if (job.cancelled || bytes.byteLength > this.#io.maxFileBytes) return { status: 'failed' }
       const kitty = this.#kitty
       // With real pixels the terminal's actual cell shape decides the fit, so the image
       // fills the block without being squashed or stretched.
       const cell = kitty !== null && kitty.enabled ? kitty.cellPixels() : null
-      const fit = fitToBlock(
-        decoded,
+      const running = this.#io.run({
+        bytes,
         blockCols,
         blockRows,
-        cell === null ? undefined : cell.height / cell.width
-      )
-      if (kitty !== null && cell !== null && kitty.canShow(fit.cols, fit.rows)) {
-        // Real pixels: scaled to the size the block displays at, then handed to the terminal.
-        const width = fit.cols * cell.width
-        const height = fit.rows * cell.height
+        cell,
+        maxPlaceholderCells: MAX_PLACEHOLDER_CELLS,
+      })
+      job.abort = running.cancel
+      const out = await running.result
+      if (job.cancelled || out === null) return { status: 'failed' }
+      if (out.pixels && kitty !== null && cell !== null) {
         const id = kitty.transmit({
-          rgba: scaleRgba(decoded.rgba, decoded.width, decoded.height, width, height),
-          width,
-          height,
-          cols: fit.cols,
-          rows: fit.rows,
+          rgba: out.rgba,
+          width: out.cols * cell.width,
+          height: out.rows * cell.height,
+          cols: out.cols,
+          rows: out.rows,
         })
         if (id !== null) {
           return {
             status: 'ready',
             rgba: new Uint8Array(0),
-            cols: fit.cols,
-            rows: fit.rows,
+            cols: out.cols,
+            rows: out.rows,
             kitty: { id },
           }
         }
+        // Ids ran out: fall back to cells (needs the cell-grid scale, so fail honestly).
+        return { status: 'failed' }
       }
-      const rgba = scaleRgba(
-        decoded.rgba,
-        decoded.width,
-        decoded.height,
-        fit.cols * 2,
-        fit.rows * 2
-      )
-      return { status: 'ready', rgba, cols: fit.cols, rows: fit.rows }
+      return { status: 'ready', rgba: out.rgba, cols: out.cols, rows: out.rows }
     } catch {
       // Download/read failed. The entry parks as failed; the placeholder is
       // the honest output and nothing spins on retries.
@@ -191,8 +246,9 @@ export class ImagePreviewCache {
     if (entry?.status === 'ready' && entry.kitty !== undefined) this.#kitty?.release(entry.kitty.id)
   }
 
-  #enqueue(job: () => Promise<void>): void {
-    this.#queue.push(job)
+  #enqueue(job: Job, priority: boolean): void {
+    if (priority) this.#queue.unshift(job)
+    else this.#queue.push(job)
     void this.#drain()
   }
 
@@ -200,9 +256,13 @@ export class ImagePreviewCache {
     if (this.#inFlight >= this.#io.concurrency) return
     const job = this.#queue.shift()
     if (job === undefined) return
+    if (job.cancelled) {
+      void this.#drain()
+      return
+    }
     this.#inFlight += 1
     try {
-      await job()
+      await job.run()
     } finally {
       this.#inFlight -= 1
       void this.#drain()

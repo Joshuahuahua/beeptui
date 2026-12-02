@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { createCliRenderer, type CliRenderer } from '@opentui/core'
 import { ImagePreviewCache } from '@/tui/image-preview-cache.ts'
+import { workerRunner } from '@/tui/image-worker-client.ts'
 import { KittyImages } from '@/tui/kitty-images.ts'
 import { queryTmuxHost, shouldUseKittyImages, wrapForTmux } from '@/tui/media-preview.ts'
 import { createRoot } from '@opentui/react'
@@ -147,6 +148,7 @@ export async function launch(
   })
   const previewCache = new ImagePreviewCache({
     download: (id) => gateway.downloadAttachment(id),
+    run: workerRunner,
     kitty,
   })
 

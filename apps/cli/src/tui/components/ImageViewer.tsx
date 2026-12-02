@@ -34,7 +34,7 @@ export function ImageViewer({ attachmentId, fileName, cache }: ImageViewerProps)
   // Inside the border (2) and the footer line (1).
   const blockCols = boxWidth - 2
   const blockRows = boxHeight - 3
-  const entry = cache?.get(attachmentId, blockCols, blockRows) ?? null
+  const entry = cache?.get(attachmentId, blockCols, blockRows, true) ?? null
   const bg = theme.menuBg
 
   let body

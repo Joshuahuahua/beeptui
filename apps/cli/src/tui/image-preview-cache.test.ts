@@ -162,4 +162,25 @@ describe('default file reader', () => {
       await Bun.file(path).delete()
     }
   })
+
+  test('cancelPriority abandons a loading priority entry; a later ask starts fresh', async () => {
+    let release: () => void = () => {}
+    const gate = new Promise<void>((r) => (release = r))
+    let downloads = 0
+    const cache = cacheWith({
+      gate,
+      download: async () => {
+        downloads += 1
+        return { localPath: '/synthetic/fixture' }
+      },
+    })
+    expect(cache.get('a', 20, 8, true)).toEqual({ status: 'loading' })
+    cache.cancelPriority()
+    release()
+    await new Promise((r) => setTimeout(r, 20))
+    // The cancelled job never lands an entry, so asking again begins a new load.
+    expect(cache.get('a', 20, 8, true)).toEqual({ status: 'loading' })
+    await new Promise((r) => setTimeout(r, 20))
+    expect(downloads).toBe(2)
+  })
 })

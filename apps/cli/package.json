@@ -13,7 +13,7 @@
   },
   "scripts": {
     "dev": "bun run src/cli/index.ts",
-    "build": "bun build src/cli/index.ts --compile --outfile dist/beeptui",
+    "build": "bun build src/cli/index.ts src/tui/image-worker.ts --compile --outfile dist/beeptui",
     "typecheck": "tsc --noEmit",
     "test": "bun test"
   },

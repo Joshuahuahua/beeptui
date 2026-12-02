@@ -370,6 +370,8 @@ export function App({
         key.sequence === 'q' ||
         key.sequence === 'v'
       ) {
+        // Closing mid-load abandons the decode instead of letting it run to the end.
+        previewCache?.cancelPriority()
         store.dispatch({ type: 'overlay/closed' })
       }
       return
