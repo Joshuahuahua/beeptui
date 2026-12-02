@@ -20,8 +20,8 @@ export interface ComposeProps {
   replyContext?: { sender: string; snippet: string } | null
   /** True while a pasted image is waiting to be sent (shown in the hint). */
   hasImage?: boolean
-  /** Paste an image from the clipboard. Resolves true when one was attached. */
-  onPasteImage?: () => Promise<boolean>
+  /** Paste an image from the clipboard. Resolves what to insert, or null when nothing was pasted. */
+  onPasteImage?: () => Promise<{ image: true } | { text: string } | null>
   onEdit: (text: string) => void
   onSend: (text: string) => void
   onBlur: () => void
@@ -79,11 +79,13 @@ export function Compose({
     if (key.ctrl === true && key.name === 'v' && onPasteImage !== undefined) {
       // The clipboard read is async, so the token goes in at the cursor as it is
       // when the read finishes.
-      void onPasteImage().then((attached) => {
-        if (!attached) return
+      void onPasteImage().then((pasted) => {
+        if (pasted === null) return
+        // An attached image inserts its token; otherwise the clipboard text goes in.
+        const insert = 'text' in pasted ? pasted.text : IMAGE_TOKEN
         const { text: t, cursor: c } = ref.current
-        const next = t.slice(0, c) + IMAGE_TOKEN + t.slice(c)
-        commit({ text: next, cursor: c + IMAGE_TOKEN.length })
+        const next = t.slice(0, c) + insert + t.slice(c)
+        commit({ text: next, cursor: c + insert.length })
         onEdit(next)
       })
       return

@@ -33,6 +33,7 @@ import { muteOptionsFor, type MuteOption } from '@/state/mute.ts'
 import { SettingsMenu } from '@/tui/components/SettingsMenu.tsx'
 import { ThemePicker } from '@/tui/components/ThemePicker.tsx'
 import { StatusBar } from '@/tui/components/StatusBar.tsx'
+import type { PasteResult } from '@/tui/clipboard-text.ts'
 import { ImageViewer } from '@/tui/components/ImageViewer.tsx'
 import { ConversationView, type ConversationMenu } from '@/tui/components/ConversationView.tsx'
 import type { ImagePreviewCache } from '@/tui/image-preview-cache.ts'
@@ -66,7 +67,7 @@ export interface AppProps {
   onSend: (chatId: string, text: string, replyToId?: string) => void
   /** Read an image off the clipboard into the chat's pending image. Resolves to a
    *  reason to show when nothing was attached, or null on success. */
-  onPasteImage: (chatId: string) => Promise<string | null>
+  onPasteImage: (chatId: string) => Promise<PasteResult>
   /** Retry a previously failed send. */
   onRetry: (chatId: string, clientId: string, text: string) => void
   /** Run a message search through the adapter (scoped to a chat when given). */
@@ -776,9 +777,13 @@ export function App({
         )
       }}
       onPasteImage={async () => {
-        const reason = await onPasteImage(selectedChatId)
-        if (reason !== null) store.dispatch({ type: 'notice/shown', message: reason })
-        return reason === null
+        const result = await onPasteImage(selectedChatId)
+        if (typeof result === 'string') store.dispatch({ type: 'notice/shown', message: result })
+        return result === null
+          ? { image: true as const }
+          : typeof result === 'string'
+            ? null
+            : result
       }}
       onBlur={() => store.dispatch({ type: 'focus/changed', focus: 'conversation' })}
       onCancelReply={() => store.dispatch({ type: 'reply/cancelled' })}

@@ -42,7 +42,7 @@ import {
   submitSend,
   watchStatusToConnection,
 } from '@/tui/runtime.ts'
-import { writeClipboardText } from '@/tui/clipboard-text.ts'
+import { readClipboardText, writeClipboardText, type PasteResult } from '@/tui/clipboard-text.ts'
 import { openFile, runNotifier, saveToDownloads } from '@/tui/os-open.ts'
 import { buildNotifyArgs, shouldNotify } from '@/tui/notify.ts'
 import { applyKeymapOverrides, KEYMAP } from '@/tui/keymap.ts'
@@ -216,12 +216,16 @@ export async function launch(
       ...(image !== undefined ? { image } : {}),
     })
   }
-  const onPasteImage = async (chatId: string): Promise<string | null> => {
-    if (store.getState().pendingImages[chatId] !== undefined) {
-      return 'Only one image per message'
-    }
+  const onPasteImage = async (chatId: string): Promise<PasteResult> => {
+    const hasImage = store.getState().pendingImages[chatId] !== undefined
     const result = await readClipboardImage()
-    if (!result.ok) return result.reason
+    if (!result.ok) {
+      // No image: plain text on the clipboard pastes as text instead.
+      const text = await readClipboardText()
+      if (text !== null) return { text }
+      return result.reason
+    }
+    if (hasImage) return 'Only one image per message'
     store.dispatch({ type: 'image/attached', chatId, image: result.image })
     return null
   }

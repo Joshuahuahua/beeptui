@@ -39,3 +39,43 @@ export async function writeClipboardText(
   }
   return { ok: false, reason: 'No clipboard tool worked (install wl-clipboard or xclip).' }
 }
+
+/** Runs a command and returns its stdout, or null on failure. */
+export type ReadCommand = (cmd: string[]) => Promise<string | null>
+
+export const defaultReadCommand: ReadCommand = async (cmd) => {
+  try {
+    const proc = Bun.spawn(cmd, { stdout: 'pipe', stderr: 'ignore', stdin: 'ignore' })
+    const out = await new Response(proc.stdout).text()
+    return (await proc.exited) === 0 ? out : null
+  } catch {
+    return null
+  }
+}
+
+function pasteCommandsFor(platform: string): string[][] {
+  if (platform === 'linux') {
+    return [
+      ['wl-paste', '--no-newline', '-t', 'text'],
+      ['xclip', '-selection', 'clipboard', '-o'],
+      ['xsel', '--clipboard', '--output'],
+    ]
+  }
+  if (platform === 'darwin') return [['pbpaste']]
+  return []
+}
+
+/** Read plain text off the clipboard, or null when there is none. Never throws. */
+export async function readClipboardText(
+  platform: string = process.platform,
+  run: ReadCommand = defaultReadCommand
+): Promise<string | null> {
+  for (const cmd of pasteCommandsFor(platform)) {
+    const out = await run(cmd)
+    if (out !== null && out.length > 0) return out.replace(/\r\n?/g, '\n')
+  }
+  return null
+}
+
+/** Outcome of a paste: null = image attached, `{ text }` = text to insert, string = failure reason. */
+export type PasteResult = { text: string } | string | null
