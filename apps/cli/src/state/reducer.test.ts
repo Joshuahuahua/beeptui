@@ -369,6 +369,14 @@ describe('optimistic send lifecycle', () => {
     })
   })
 
+  test('consecutive unconfirmed sends keep send order regardless of clientId', () => {
+    const s = run([
+      { ...requested, clientId: 'zzz', text: 'first', timestamp: '2026-07-30T00:00:09.000Z' },
+      { ...requested, clientId: 'aaa', text: 'second', timestamp: '2026-07-30T00:00:10.000Z' },
+    ])
+    expect((s.messagesByChat.c1?.items ?? []).map((m) => m.text)).toEqual(['first', 'second'])
+  })
+
   test('succeeded confirms the pending as sent, keeping its clientId until the echo', () => {
     const s = run([requested, { type: 'send/succeeded', chatId: 'c1', clientId: 'cid-1' }])
     const items = s.messagesByChat.c1?.items ?? []

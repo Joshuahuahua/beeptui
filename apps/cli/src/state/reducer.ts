@@ -180,7 +180,9 @@ function effectiveKey(message: MessageEntity): string {
     message.status === 'pending' ||
     message.status === 'failed'
   ) {
-    return PENDING_SORT_PREFIX + (message.clientId ?? message.timestamp)
+    // Order by send time first: clientIds are random UUIDs, so they alone would shuffle
+    // consecutive unconfirmed sends. The clientId only breaks ties.
+    return PENDING_SORT_PREFIX + message.timestamp + (message.clientId ?? '')
   }
   return message.sortKey
 }
@@ -459,6 +461,7 @@ export function reduce(state: AppState, event: AppEvent): AppState {
         selectedChatId: event.chatId,
         selectedMessageId: null,
         replyTo: null,
+        replyRestoreTarget: null,
         unreadAnchor: null,
         editing: null,
         conversationOffset: 0,
@@ -510,10 +513,16 @@ export function reduce(state: AppState, event: AppEvent): AppState {
     case 'reply/started':
       // Begin replying: record the target, leave selection mode (focus moves to
       // compose, handled by the caller).
-      return { ...state, replyTo: event.messageId, selectedMessageId: null }
+      return {
+        ...state,
+        replyTo: event.messageId,
+        selectedMessageId: null,
+        sendTargets: replyTargets(state, event.messageId),
+        replyRestoreTarget: state.replyRestoreTarget ?? currentChoice(state),
+      }
 
     case 'reply/cancelled':
-      return { ...state, replyTo: null }
+      return { ...restoreSendTarget(state), replyTo: null }
 
     case 'unreadAnchor/set': {
       if (event.chatId !== state.selectedChatId) return state
@@ -529,7 +538,12 @@ export function reduce(state: AppState, event: AppEvent): AppState {
 
     case 'edit/started':
       // Editing and replying are exclusive; the caller moves focus to compose.
-      return { ...state, editing: event.messageId, replyTo: null, selectedMessageId: null }
+      return {
+        ...restoreSendTarget(state),
+        editing: event.messageId,
+        replyTo: null,
+        selectedMessageId: null,
+      }
 
     case 'edit/cancelled':
       return { ...state, editing: null }
@@ -625,7 +639,11 @@ export function reduce(state: AppState, event: AppEvent): AppState {
         ...(event.replyToId !== undefined ? { replyToId: event.replyToId } : {}),
       }
       // The reply is consumed by this send — clear the pending reply context.
-      const next = event.replyToId !== undefined ? { ...state, replyTo: null } : state
+      // The reply went to the platform it switched to, so that choice stays.
+      const next =
+        event.replyToId !== undefined
+          ? { ...state, replyTo: null, replyRestoreTarget: null }
+          : state
       return withChatMessages(
         next,
         event.chatId,
@@ -904,4 +922,38 @@ export function reduce(state: AppState, event: AppEvent): AppState {
       return assertNever(event)
     }
   }
+}
+
+/** In a merged chat, replying to a message targets the platform it came from. */
+function replyTargets(state: AppState, messageId: string): AppState['sendTargets'] {
+  const chatId = state.selectedChatId
+  if (chatId === null) return state.sendTargets
+  const sources = state.mergeSources[chatId] ?? []
+  if (sources.length < 2) return state.sendTargets
+  const msg = (state.messagesByChat[chatId]?.items ?? []).find((m) => m.id === messageId)
+  if (msg === undefined) return state.sendTargets
+  let index = sources.findIndex((s) => s.chatId === msg.chatId)
+  if (index < 0) {
+    index = sources.findIndex((s) => s.accountId !== undefined && s.accountId === msg.accountId)
+  }
+  if (index < 0) return state.sendTargets
+  return { ...state.sendTargets, [chatId]: index }
+}
+
+/** The merged-chat Tab choice before a reply, if the open chat is merged. */
+function currentChoice(state: AppState): AppState['replyRestoreTarget'] {
+  const chatId = state.selectedChatId
+  if (chatId === null || (state.mergeSources[chatId]?.length ?? 0) < 2) return null
+  return { chatId, index: state.sendTargets[chatId] }
+}
+
+/** Undo the send-target switch made by starting a reply. */
+function restoreSendTarget(state: AppState): AppState {
+  const saved = state.replyRestoreTarget
+  if (saved === null) return state
+  const sendTargets =
+    saved.index === undefined
+      ? omitKey(state.sendTargets, saved.chatId)
+      : { ...state.sendTargets, [saved.chatId]: saved.index }
+  return { ...state, sendTargets, replyRestoreTarget: null }
 }
