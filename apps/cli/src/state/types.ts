@@ -155,6 +155,9 @@ export interface AppState {
    *  When set, the compose box shows the quoted reply context. Cleared on chat
    *  change, on send, and on cancel. */
   replyTo: string | null
+  /** Merged chats: the Tab choice in force before a reply moved the send target, so cancelling
+   *  the reply can put it back (`index` undefined means "no choice", i.e. the default). */
+  replyRestoreTarget: { chatId: string; index: number | undefined } | null
   /** The first message you had not read in the active chat, captured on open so
    *  the Unread divider stays put while you read. Cleared on chat change. */
   unreadAnchor: string | null
@@ -236,6 +239,7 @@ export const initialState: AppState = {
   selectedChatId: null,
   selectedMessageId: null,
   replyTo: null,
+  replyRestoreTarget: null,
   unreadAnchor: null,
   editing: null,
   focus: 'inbox',
