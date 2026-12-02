@@ -183,7 +183,10 @@ function RowContent({
       )
     }
     const hint = entry?.status === 'loading' ? ' …' : ''
-    return <text style={style}>{row.slice === 0 ? `${row.placeholder}${hint}` : ' '}</text>
+    const label = row.slice === 0 ? `${row.placeholder}${hint}` : ' '
+    const shift = row.own === true ? Math.max(0, blockCols - displayWidth(label)) : 0
+    const text = <text style={style}>{label}</text>
+    return shift > 0 ? <box style={{ marginLeft: shift }}>{text}</box> : text
   }
   // Header: sender, then the timestamp right beside it in a muted tone.
   return (
