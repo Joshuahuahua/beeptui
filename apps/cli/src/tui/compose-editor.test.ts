@@ -70,3 +70,10 @@ describe('applyComposeKey', () => {
     expect(applyComposeKey('x', 1, { name: 'f5' })).toEqual({ type: 'none' })
   })
 })
+
+describe('grapheme-aware editing', () => {
+  test('backspace removes a whole emoji', () => {
+    const r = applyComposeKey('a😀', 3, { name: 'backspace' })
+    expect(r).toEqual({ type: 'edit', text: 'a', cursor: 1 })
+  })
+})
