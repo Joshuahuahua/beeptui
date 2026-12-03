@@ -905,6 +905,7 @@ export function App({
           archived={state.filter.archived}
           unreadOnly={state.filter.unreadOnly}
           notice={state.notice}
+          refreshing={state.refreshing}
           keyHint={keyHint}
         />
         {viewedImage !== null ? (

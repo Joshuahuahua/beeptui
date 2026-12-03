@@ -141,6 +141,8 @@ export type Density = 'comfortable' | 'compact'
 
 export interface AppState {
   connection: ConnectionState
+  /** True while a manual chat refresh (`r`) is in flight. */
+  refreshing: boolean
   accounts: Record<string, Account>
   accountOrder: string[]
   chats: Record<string, ChatSummary>
@@ -231,6 +233,7 @@ export interface AppState {
 
 export const initialState: AppState = {
   connection: 'idle',
+  refreshing: false,
   accounts: {},
   accountOrder: [],
   chats: {},
@@ -278,6 +281,7 @@ export const initialState: AppState = {
  */
 export type AppEvent =
   | { type: 'connection/changed'; state: ConnectionState }
+  | { type: 'refresh/changed'; active: boolean }
   | { type: 'server/loaded'; server: ServerInfo }
   | { type: 'accounts/loaded'; accounts: Account[] }
   | { type: 'chats/loaded'; chats: ChatSummary[] }

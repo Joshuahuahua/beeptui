@@ -178,7 +178,11 @@ describe('refreshChats', () => {
   test('re-dispatches chats/loaded', async () => {
     const { dispatch, events } = capture()
     await refreshChats(gateway(), dispatch)
-    expect(events).toEqual([{ type: 'chats/loaded', chats }])
+    expect(events).toEqual([
+      { type: 'refresh/changed', active: true },
+      { type: 'chats/loaded', chats },
+      { type: 'refresh/changed', active: false },
+    ])
   })
 })
 

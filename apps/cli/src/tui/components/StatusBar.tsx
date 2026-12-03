@@ -12,6 +12,8 @@ export interface StatusBarProps {
   /** Ephemeral notice (archive result / unsupported action); takes over the
    *  status text while present. */
   notice: string | null
+  /** A manual refresh is in flight; shown ahead of everything else. */
+  refreshing?: boolean
   /** Key hint trailer, derived from the effective keymap so rebinds show. */
   keyHint: string
 }
@@ -27,14 +29,16 @@ export const StatusBar = memo(function StatusBar({
   archived,
   unreadOnly,
   notice,
+  refreshing = false,
   keyHint,
 }: StatusBarProps) {
   const theme = useTheme()
-  const status =
-    notice ??
-    (banner
-      ? banner.message
-      : `Connected · ${accountCount} account${accountCount === 1 ? '' : 's'}`)
+  const status = refreshing
+    ? '⟳  Refreshing chats…'
+    : (notice ??
+      (banner
+        ? banner.message
+        : `Connected · ${accountCount} account${accountCount === 1 ? '' : 's'}`))
   const filters = [scopeLabel, archived ? 'archived' : null, unreadOnly ? 'unread' : null]
     .filter(Boolean)
     .join(' · ')

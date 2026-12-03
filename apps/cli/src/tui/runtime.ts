@@ -105,6 +105,9 @@ export async function bootstrap(gateway: Gateway, dispatch: Dispatch): Promise<b
 
 /** Re-fetch chats (manual refresh; the live watch normally keeps the list current). */
 export async function refreshChats(gateway: Gateway, dispatch: Dispatch): Promise<void> {
+  dispatch({ type: 'refresh/changed', active: true })
+  // Hold the indicator briefly so a fast refresh is still visible.
+  const minVisible = new Promise((resolve) => setTimeout(resolve, 600))
   try {
     const chats = await gateway.listChats()
     dispatch({ type: 'chats/loaded', chats })
@@ -112,6 +115,9 @@ export async function refreshChats(gateway: Gateway, dispatch: Dispatch): Promis
     const error = normalizeError(err)
     dispatch({ type: 'connection/changed', state: connectionForError(error) })
     dispatch({ type: 'error/raised', kind: error.kind, message: error.message })
+  } finally {
+    await minVisible
+    dispatch({ type: 'refresh/changed', active: false })
   }
 }
 

@@ -327,6 +327,9 @@ export function reduce(state: AppState, event: AppEvent): AppState {
     case 'connection/changed':
       return { ...state, connection: event.state }
 
+    case 'refresh/changed':
+      return { ...state, refreshing: event.active }
+
     case 'server/loaded':
       return { ...state, server: event.server }
 
