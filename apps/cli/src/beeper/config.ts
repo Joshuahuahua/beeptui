@@ -35,6 +35,8 @@ export interface ResolvedConfig {
   keymap: Record<string, string[]> | null
   /** Theme overrides, or null. */
   theme: ThemeConfig | null
+  /** Glyph shown on our latest seen message, or null for the default. */
+  readReceipt: string | null
 }
 
 export interface ResolveConfigDeps {
@@ -106,6 +108,7 @@ export function resolveConfig(deps: ResolveConfigDeps = {}): ResolvedConfig {
   let notify: NotifyConfig | null = null
   let keymap: Record<string, string[]> | null = null
   let theme: ThemeConfig | null = null
+  let readReceipt: string | null = null
   const raw = readFile(configPath)
   if (raw !== undefined) {
     let parsed: unknown
@@ -125,13 +128,26 @@ export function resolveConfig(deps: ResolveConfigDeps = {}): ResolvedConfig {
     keymap = parseKeymap(parsed, configPath)
     theme = parseTheme(parsed, configPath)
     endpoints = parseEndpoints(parsed, configPath)
+    readReceipt = parseReadReceipt(parsed, configPath)
   }
 
   // The selection may be a URL or the name of a configured endpoint; resolve a
   // name against `endpoints`, otherwise treat it as a literal URL.
   const selection = env.BEEPTUI_ENDPOINT ?? fileEndpoint ?? DEFAULT_ENDPOINT
   const endpoint = validateEndpoint(endpoints[selection] ?? selection)
-  return { endpoint, endpoints, configPath, notify, keymap, theme }
+  return { endpoint, endpoints, configPath, notify, keymap, theme, readReceipt }
+}
+
+/** Parse the optional `readReceipt` glyph (non-empty string). */
+function parseReadReceipt(parsed: unknown, configPath: string): string | null {
+  if (parsed === null || typeof parsed !== 'object' || !('readReceipt' in parsed)) return null
+  const value = (parsed as { readReceipt: unknown }).readReceipt
+  if (typeof value !== 'string' || value.length === 0) {
+    throw new Error(
+      `Invalid Beeper config file ("readReceipt" must be a non-empty string): ${configPath}`
+    )
+  }
+  return value
 }
 
 /** Parse + validate the optional `endpoints` map (name → http/https URL). */

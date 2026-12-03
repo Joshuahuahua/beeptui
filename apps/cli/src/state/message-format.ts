@@ -44,9 +44,17 @@ export function messageStatusMarker(message: MessageEntity): string {
 }
 
 /** The read-receipt glyph shown beside the header timestamp, or ''.
- *  Only on our own messages that a receipt reports as seen. */
-export function readReceiptMarker(message: MessageEntity): string {
-  return message.isSender && message.isSeen === true ? '✓✓' : ''
+ *  Only on our own messages that a receipt reports as seen, or that `replied` marks as
+ *  answered (some networks report no receipts, so a reply is the best signal). */
+export function readReceiptMarker(message: MessageEntity, replied = false): string {
+  return message.isSender && (message.isSeen === true || replied) ? readReceiptGlyph : ''
+}
+
+let readReceiptGlyph = '👀'
+
+/** Override the read-receipt glyph (config `readReceipt`). */
+export function setReadReceiptGlyph(glyph: string): void {
+  readReceiptGlyph = glyph
 }
 
 /** Local calendar day of an ISO timestamp as `YYYY-MM-DD`, or '' if unparseable. */

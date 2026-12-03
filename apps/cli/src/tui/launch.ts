@@ -45,6 +45,7 @@ import {
 import { readClipboardText, writeClipboardText, type PasteResult } from '@/tui/clipboard-text.ts'
 import { openFile, runNotifier, saveToDownloads } from '@/tui/os-open.ts'
 import { buildNotifyArgs, shouldNotify } from '@/tui/notify.ts'
+import { setReadReceiptGlyph } from '@/state/message-format.ts'
 import { applyKeymapOverrides, KEYMAP } from '@/tui/keymap.ts'
 
 /**
@@ -59,7 +60,14 @@ export async function launch(
 ): Promise<void> {
   const demo = options.demo ?? false
   const scenario = demo ? demoScenario(options.demoScenario) : null
-  const { endpoint, notify, keymap: keymapOverrides, theme, configPath } = resolveConfig()
+  const {
+    endpoint,
+    notify,
+    keymap: keymapOverrides,
+    theme,
+    readReceipt,
+    configPath,
+  } = resolveConfig()
   // Resolve the active theme: built-ins plus any user themes in the config dir's
   // `themes/` folder. A missing folder is fine (built-ins only); a malformed
   // theme file throws with a clear message rather than being silently ignored.
@@ -99,6 +107,7 @@ export async function launch(
   }
   // A bad rebind (unknown command / empty keys) is fatal with a clear message —
   // better than silently ignoring the user's config.
+  if (readReceipt !== null) setReadReceiptGlyph(readReceipt)
   const keymap = keymapOverrides === null ? KEYMAP : applyKeymapOverrides(keymapOverrides)
   const store = createStore(
     theme === null

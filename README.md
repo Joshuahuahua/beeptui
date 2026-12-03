@@ -162,6 +162,8 @@ platform credential store.
   // Unknown commands or empty lists fail fast with a clear error. Press ? for the
   // command list; the help overlay reflects your overrides.
   "keymap": { "quit": ["x"], "refresh": ["ctrl+r"] },
+  // Glyph on your latest seen message, or the latest one someone replied to (default "👀").
+  "readReceipt": "✓✓",
   // Theme: per-network accent colours (hex; unlisted networks keep theirs) and
   // the initial layout density ("comfortable" | "compact"). Press D to toggle
   // density at runtime; both keys are optional.

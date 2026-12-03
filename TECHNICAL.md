@@ -236,6 +236,7 @@ Plain `http` is refused unless the host is loopback (`validateEndpoint`).
   "endpoints": { "remote": "https://host" }, // name -> http(s) URL
   "notify": { "command": ["my-notifier"] }, // NotifyConfig; receives network only
   "keymap": { "move-down": ["j", "down"] }, // command -> key tokens
+  "readReceipt": "👀", // glyph on our latest seen/replied-to message (default 👀)
   "theme": {
     "name": "dracula", // built-in or themes/<file>
     "density": "compact", // comfortable | compact
@@ -245,7 +246,7 @@ Plain `http` is refused unless the host is loopback (`validateEndpoint`).
 ```
 
 Invalid shapes throw a clear error naming the file and field.
-`ResolvedConfig` carries `endpoint, endpoints, configPath, notify, keymap, theme`.
+`ResolvedConfig` carries `endpoint, endpoints, configPath, notify, keymap, theme, readReceipt`.
 
 ### OAuth / PKCE (`beeper/oauth.ts`, `oauth-loopback.ts`, `auth-session.ts`)
 

@@ -222,11 +222,14 @@ function mapReactions(
 
 /** Collapse the `seen` read-receipt shape (boolean | timestamp string | per-user
  *  map) into a single "was this read" boolean. Any truthy signal counts. */
-function mapSeen(seen: BeeperDesktop.Message['seen']): boolean {
+function mapSeen(seen: BeeperDesktop.Message['seen'], senderId?: string): boolean {
   if (seen === undefined) return false
   if (typeof seen === 'boolean') return seen
   if (typeof seen === 'string') return seen.length > 0
-  return Object.values(seen).some((v) => v === true || (typeof v === 'string' && v.length > 0))
+  // Per-user map: the sender's own entry says nothing about anyone else reading it.
+  return Object.entries(seen).some(
+    ([user, v]) => user !== senderId && (v === true || (typeof v === 'string' && v.length > 0))
+  )
 }
 
 /** Beeper's message types, as reported by the API. */
@@ -260,7 +263,7 @@ export function mapMessage(message: BeeperDesktop.Message): MessageSummary {
     ...(message.linkedMessageID !== undefined ? { replyToId: message.linkedMessageID } : {}),
     ...(attachments !== undefined ? { attachments } : {}),
     ...(reactions !== undefined ? { reactions } : {}),
-    ...(mapSeen(message.seen) ? { isSeen: true } : {}),
+    ...(mapSeen(message.seen, message.senderID) ? { isSeen: true } : {}),
     ...(message.type !== undefined ? { kind: message.type } : {}),
   }
 }

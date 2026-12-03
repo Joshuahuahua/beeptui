@@ -344,8 +344,31 @@ describe('read receipt placement', () => {
       ],
       80
     )
-    const ticks = rows.map((l) => l.rows.some((r) => r.kind === 'header' && r.time.includes('✓✓')))
+    const ticks = rows.map((l) => l.rows.some((r) => r.kind === 'header' && r.time.includes('👀')))
     expect(ticks).toEqual([false, true, false])
+  })
+})
+
+describe('replied-to receipt inference', () => {
+  const ticks = (rows: ReturnType<typeof layOutMessages>) =>
+    rows.map((l) => l.rows.some((r) => r.kind === 'header' && r.time.includes('👀')))
+
+  test('our latest message that someone replied after carries the marker', () => {
+    const rows = layOutMessages(
+      [
+        message({ id: 'a', isSender: true }),
+        message({ id: 'b', isSender: true }),
+        message({ id: 'c', isSender: false }),
+        message({ id: 'd', isSender: true }),
+      ],
+      80
+    )
+    expect(ticks(rows)).toEqual([false, true, false, false])
+  })
+
+  test('no marker when nobody has replied and nothing is reported seen', () => {
+    const rows = layOutMessages([message({ isSender: true }), message({ isSender: true })], 80)
+    expect(ticks(rows)).toEqual([false, false])
   })
 })
 

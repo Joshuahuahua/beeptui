@@ -85,6 +85,8 @@ export interface LayoutOptions {
   separator?: boolean
   /** Draw the read receipt on this message. Defaults to true. */
   showReceipt?: boolean
+  /** The message was answered by someone else later (counts as seen). */
+  replied?: boolean
   /** The first message you had not read; an Unread divider goes above it. */
   unreadAnchorId?: string | null
   /** Names the platform a message came from, for a merged chat. A divider marks each
@@ -312,7 +314,7 @@ export function layOutMessage(
       own: message.isSender,
       time: [
         formatTime(message.timestamp),
-        options.showReceipt === false ? '' : readReceiptMarker(message),
+        options.showReceipt === false ? '' : readReceiptMarker(message, options.replied),
       ]
         .filter(Boolean)
         .join(' '),
@@ -387,12 +389,16 @@ export function layOutMessages(
   options: LayoutOptions = {}
 ): MessageLayout[] {
   const separator = options.separator !== false
-  // Only the most recent seen message of ours carries the receipt.
-  const receiptAt = messages.findLastIndex((message) => readReceiptMarker(message) !== '')
+  // Only the most recent seen message of ours carries the receipt. A message counts as
+  // seen when a receipt says so, or when someone else replied after it.
+  const lastInbound = messages.findLastIndex((message) => !message.isSender)
+  const isSeenAt = (i: number): boolean => readReceiptMarker(messages[i]!, i < lastInbound) !== ''
+  const receiptAt = messages.findLastIndex((_, i) => isSeenAt(i))
   return messages.map((message, i) => {
     const layout = layOutMessage(message, width, {
       separator: separator && i < messages.length - 1,
       showReceipt: i === receiptAt,
+      replied: i < lastInbound,
       alignOwn: options.alignOwn === true,
     })
     const dividers: LayoutRow[] = []

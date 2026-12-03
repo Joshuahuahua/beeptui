@@ -234,4 +234,12 @@ describe('resolveConfig', () => {
       })
     ).toThrow(/theme\.name.*non-empty string/)
   })
+
+  test('parses readReceipt (default null) and rejects an empty one', () => {
+    const read = (c: unknown) =>
+      resolveConfig({ env: {}, homedir: home, readFile: () => JSON.stringify(c) })
+    expect(read({}).readReceipt).toBeNull()
+    expect(read({ readReceipt: '✓✓' }).readReceipt).toBe('✓✓')
+    expect(() => read({ readReceipt: '' })).toThrow(/readReceipt.*non-empty string/)
+  })
 })

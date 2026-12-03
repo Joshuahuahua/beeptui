@@ -68,12 +68,12 @@ describe('messageStatusMarker', () => {
     expect(messageStatusMarker(message({ status: 'failed' }))).toContain('⚠ failed')
   })
 
-  test('shows a ✓✓ read receipt on our own seen messages, not on inbound or unseen', () => {
-    expect(readReceiptMarker(message({ isSender: true, isSeen: true }))).toContain('✓✓')
+  test('shows a 👀 read receipt on our own seen messages, not on inbound or unseen', () => {
+    expect(readReceiptMarker(message({ isSender: true, isSeen: true }))).toContain('👀')
     // Not on an inbound message, even if flagged seen.
-    expect(readReceiptMarker(message({ isSender: false, isSeen: true }))).not.toContain('✓✓')
+    expect(readReceiptMarker(message({ isSender: false, isSeen: true }))).not.toContain('👀')
     // Not on our own message that isn't seen yet.
-    expect(readReceiptMarker(message({ isSender: true }))).not.toContain('✓✓')
+    expect(readReceiptMarker(message({ isSender: true }))).not.toContain('👀')
   })
 
   test('an ordinary sent message gets no marker', () => {
