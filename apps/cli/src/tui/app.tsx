@@ -217,6 +217,20 @@ export function App({
   /** True when the emoji picker was opened with the `r` shortcut, so Esc closes it outright. */
   const pickerFromShortcut = useRef(false)
 
+  // Mouse wheel over the conversation pane moves the message cursor, same as j/k.
+  // Wheel ticks needed per message, so a fast wheel doesn't race through history.
+  const WHEEL_TICKS_PER_MOVE = 2
+  const wheelTicks = useRef(0)
+  const onWheelScroll = (direction: -1 | 1) => {
+    if (store.getState().overlay !== 'none') return
+    // Reverse direction restarts the count so a flick back responds straight away.
+    if (Math.sign(wheelTicks.current) !== direction) wheelTicks.current = 0
+    wheelTicks.current += direction
+    if (Math.abs(wheelTicks.current) < WHEEL_TICKS_PER_MOVE) return
+    wheelTicks.current = 0
+    store.dispatch({ type: 'messageSelection/moved', delta: direction })
+  }
+
   useKeyboard((key) => {
     // A child (Compose's Esc) already handled this key.
     if (key.defaultPrevented) return
@@ -850,6 +864,7 @@ export function App({
                   conversation={conversation}
                   focused={focus === 'conversation'}
                   menu={conversationMenu}
+                  onScroll={onWheelScroll}
                   networkColors={networkColors}
                   density={state.density}
                   loadingOlder={pendingOlder !== null}
@@ -879,6 +894,7 @@ export function App({
                   conversation={conversation}
                   focused={focus === 'conversation'}
                   menu={conversationMenu}
+                  onScroll={onWheelScroll}
                   networkColors={networkColors}
                   density={state.density}
                   loadingOlder={pendingOlder !== null}

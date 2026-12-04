@@ -37,6 +37,8 @@ export interface ConversationViewProps {
   focused: boolean
   /** Floating action-menu / emoji-picker anchored on the selected message. */
   menu?: ConversationMenu
+  /** Mouse wheel over the pane: -1 is up (older), 1 is down. */
+  onScroll?: (direction: -1 | 1) => void
   /** Test override for the viewport height in rows. */
   capacityOverride?: number
   /** Test override for the content width in columns. */
@@ -215,6 +217,7 @@ export const ConversationView = memo(function ConversationView({
   conversation,
   focused,
   menu = null,
+  onScroll,
   capacityOverride,
   widthOverride,
   networkColors,
@@ -303,6 +306,11 @@ export const ConversationView = memo(function ConversationView({
       border
       borderColor={borderColor}
       style={{ flexGrow: 1, flexDirection: 'column', padding: pad }}
+      onMouseScroll={(event) => {
+        const dir = event.scroll?.direction
+        if (dir === 'up') onScroll?.(-1)
+        else if (dir === 'down') onScroll?.(1)
+      }}
     >
       <box style={{ flexShrink: 0, flexDirection: 'row' }}>
         <text>{`${chat.title} · `}</text>
