@@ -141,7 +141,7 @@ export type Density = 'comfortable' | 'compact'
 
 export interface AppState {
   connection: ConnectionState
-  /** True while a manual chat refresh (`r`) is in flight. */
+  /** True while a manual chat refresh (`R`) is in flight. */
   refreshing: boolean
   accounts: Record<string, Account>
   accountOrder: string[]

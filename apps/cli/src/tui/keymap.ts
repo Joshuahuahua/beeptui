@@ -9,7 +9,6 @@ export type Command =
   | 'move-up'
   | 'open'
   | 'back'
-  | 'top'
   | 'bottom'
   | 'compose'
   | 'view-image'
@@ -63,7 +62,6 @@ export const KEYMAP: readonly Binding[] = [
     description: 'Open chat',
     context: 'inbox',
   },
-  { keys: ['g'], display: 'g', command: 'top', description: 'Jump to top', context: 'inbox' },
   {
     keys: ['shift+g'],
     display: 'G',
@@ -110,7 +108,7 @@ export const KEYMAP: readonly Binding[] = [
     keys: ['shift+r'],
     display: 'R',
     command: 'retry',
-    description: 'Retry failed send',
+    description: 'Retry failed send (else refresh)',
     context: 'conversation',
   },
   {
@@ -170,7 +168,13 @@ export const KEYMAP: readonly Binding[] = [
     description: 'Cycle theme',
     context: 'global',
   },
-  { keys: ['r'], display: 'r', command: 'refresh', description: 'Refresh', context: 'global' },
+  {
+    keys: ['shift+r'],
+    display: 'R',
+    command: 'refresh',
+    description: 'Refresh',
+    context: 'global',
+  },
   {
     // Matched on the raw ctrl modifier in the app; this token never equals a plain key name.
     keys: ['ctrl+`'],

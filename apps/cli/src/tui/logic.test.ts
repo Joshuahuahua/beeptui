@@ -64,7 +64,7 @@ describe('keymap', () => {
     expect(resolveCommand({ name: 'j' })).toBe('move-down')
     expect(resolveCommand({ name: 'down' })).toBe('move-down')
     expect(resolveCommand({ name: 'g', shift: true })).toBe('bottom')
-    expect(resolveCommand({ name: 'g' })).toBe('top')
+    expect(resolveCommand({ name: 'g' })).toBeNull()
     expect(resolveCommand({ name: 'q' })).toBe('quit')
     expect(resolveCommand({ name: 'x' })).toBeNull()
   })

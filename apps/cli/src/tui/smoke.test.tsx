@@ -251,7 +251,7 @@ describe('golden-path smoke', () => {
       messages: [msg('m4', 'Another one')],
     })
     await h.settle()
-    await h.mockInput.pressKey('g') // top → oldest selected, scrolled up
+    await h.mockInput.pressKeys(Array(10).fill('k')) // up → oldest selected, scrolled up
     await h.settle()
     expect(h.store.getState().conversationOffset).toBeGreaterThan(0)
 
@@ -286,7 +286,7 @@ describe('golden-path smoke', () => {
       messages: [msg('m4', 'four')],
     })
     await h.settle()
-    await h.mockInput.pressKey('g') // scroll up to the oldest
+    await h.mockInput.pressKeys(Array(10).fill('k')) // scroll up to the oldest
     await h.settle()
     const offsetBefore = h.store.getState().conversationOffset
     expect(offsetBefore).toBeGreaterThan(0)

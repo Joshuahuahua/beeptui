@@ -516,6 +516,16 @@ export function App({
       return
     }
 
+    // Refresh is app-wide (inbox, conversation, rail).
+    // R is shared with retry: with a failed send in the open conversation it retries instead.
+    if (
+      command === 'refresh' ||
+      (command === 'retry' && !(s.focus === 'conversation' && selectLastFailedSend(s) !== null))
+    ) {
+      onRefresh()
+      return
+    }
+
     // Network-rail scope cycling is app-wide. The matched key picks the
     // direction: the binding's first key cycles forward, any other backward.
     if (command === 'network-cycle' && match !== null) {
@@ -574,9 +584,6 @@ export function App({
         case 'move-up':
           store.dispatch({ type: 'rail/cursorMoved', direction: -1 })
           break
-        case 'top':
-          store.dispatch({ type: 'filter/scopeSelected', scope: scopes[0]?.id ?? 'all' })
-          break
         case 'bottom':
           store.dispatch({
             type: 'filter/scopeSelected',
@@ -616,17 +623,11 @@ export function App({
             chatId: moveSelection(currentRows, s.selectedChatId, -count),
           })
           break
-        case 'top':
-          store.dispatch({ type: 'chat/selected', chatId: edgeSelection(currentRows, 'top') })
-          break
         case 'bottom':
           store.dispatch({ type: 'chat/selected', chatId: edgeSelection(currentRows, 'bottom') })
           break
         case 'open': // ⏎ or l
           if (s.selectedChatId !== null) onOpenChat(s.selectedChatId)
-          break
-        case 'refresh':
-          onRefresh()
           break
         case 'toggle-archived':
           store.dispatch({ type: 'filter/archivedToggled' })
@@ -703,9 +704,6 @@ export function App({
         break
       case 'move-down':
         store.dispatch({ type: 'messageSelection/moved', delta: 1 })
-        break
-      case 'top':
-        store.dispatch({ type: 'messageSelection/moved', delta: -conv.messages.length })
         break
       case 'bottom':
         store.dispatch({ type: 'messageSelection/moved', delta: conv.messages.length })
