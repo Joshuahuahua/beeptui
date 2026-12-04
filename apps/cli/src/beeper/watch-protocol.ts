@@ -1,5 +1,5 @@
 import type BeeperDesktop from '@beeper/desktop-api'
-import { mapMessage, type MessageSummary } from '@/beeper/types.ts'
+import { isBridgeNotice, mapMessage, type MessageSummary } from '@/beeper/types.ts'
 
 /**
  * Pure Beeper `/v1/ws` protocol: the subscribe command, event parsing, and
@@ -48,7 +48,12 @@ export function parseWatchMessage(raw: string): WatchEvent {
       const entries = Array.isArray(payload.entries)
         ? (payload.entries as BeeperDesktop.Message[])
         : []
-      return { kind: 'messages', chatId, messages: entries.map(mapMessage), seq }
+      return {
+        kind: 'messages',
+        chatId,
+        messages: entries.filter((m) => !isBridgeNotice(m)).map(mapMessage),
+        seq,
+      }
     }
     case 'chat.upserted':
       return { kind: 'chat-upserted', chatId, seq }

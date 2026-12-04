@@ -245,6 +245,21 @@ export type MessageKind =
   | 'LOCATION'
   | 'REACTION'
 
+/** Bridge bookkeeping, not conversation: the bridge bot's own notices and the
+ *  "X was invited to / joined / left the chat" membership lines. */
+export function isBridgeNotice(message: BeeperDesktop.Message): boolean {
+  if (
+    /:beeper\.local$/.test(message.senderID) &&
+    /bot$/i.test(message.senderID.split(':')[0] ?? '')
+  ) {
+    return true
+  }
+  return (
+    message.type === 'NOTICE' &&
+    /^.+ (was invited to|joined|left) the chat$/.test(message.text ?? '')
+  )
+}
+
 export function mapMessage(message: BeeperDesktop.Message): MessageSummary {
   const attachments = mapAttachments(message.attachments)
   const reactions = mapReactions(message.reactions)

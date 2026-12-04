@@ -4,6 +4,7 @@ import {
   mapAccount,
   mapChat,
   mapInfo,
+  isBridgeNotice,
   mapMessage,
   mapSendResult,
   type Account,
@@ -124,7 +125,10 @@ export class BeeperAdapter {
         options.cursor === undefined ? {} : { cursor: options.cursor, direction: 'before' }
       const page = await this.#client.messages.list(chatID, query)
       return {
-        messages: page.items.slice(0, limit).map(mapMessage),
+        messages: page.items
+          .slice(0, limit)
+          .filter((m) => !isBridgeNotice(m))
+          .map(mapMessage),
         hasMore: page.hasMore,
         cursor: page.oldestCursor,
       }
@@ -148,7 +152,7 @@ export class BeeperAdapter {
       if (options.chatId !== undefined) params.chatIDs = [options.chatId]
       if (options.accountId !== undefined) params.accountIDs = [options.accountId]
       const items = await this.#collect(this.#client.messages.search(params), limit)
-      const messages = items.map(mapMessage)
+      const messages = items.filter((m) => !isBridgeNotice(m)).map(mapMessage)
       const scopeHonored = messages.every(
         (m) =>
           (options.chatId === undefined || m.chatId === options.chatId) &&
