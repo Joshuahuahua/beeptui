@@ -1,11 +1,52 @@
 import type { MessageSummary } from '@/beeper/types.ts'
-import { decodeEntities, hasHtml, htmlToPlainText } from '@/state/message-html.ts'
+import { decodeEntities, type StyledRun, hasHtml, htmlToPlainText } from '@/state/message-html.ts'
 
 /** Candidate URLs: http(s) only, up to whitespace or characters that never end a link. */
 const URL_PATTERN = /https?:\/\/[^\s<>"'`]+/gi
 
 /** Trailing punctuation that is almost always sentence structure, not part of the link. */
 const TRAILING = /[.,;:!?'")\]}>]+$/
+
+/** A raw URL match with sentence punctuation removed, or null when it isn't a real http(s) URL. */
+function trimLink(candidate: string): string | null {
+  let url = candidate
+  // Keep a closing paren when the link itself opens one (wikipedia-style).
+  while (TRAILING.test(url)) {
+    const last = url[url.length - 1]
+    if (last === ')' && (url.match(/\(/g)?.length ?? 0) >= (url.match(/\)/g)?.length ?? 0)) break
+    url = url.slice(0, -1)
+  }
+  try {
+    return new URL(url).hostname === '' ? null : url
+  } catch {
+    return null
+  }
+}
+
+/** Marker shown after a link in the conversation. */
+export const LINK_MARKER = ' 🔗'
+
+/**
+ * Mark each http(s) link in already-styled runs as a link (bold + accent colour at render time)
+ * and append the link icon after it.
+ */
+export function markLinkRuns(runs: readonly StyledRun[]): StyledRun[] {
+  const out: StyledRun[] = []
+  for (const run of runs) {
+    let cursor = 0
+    for (const match of run.text.matchAll(URL_PATTERN)) {
+      const url = trimLink(match[0])
+      if (url === null) continue
+      const start = match.index
+      if (start > cursor) out.push({ ...run, text: run.text.slice(cursor, start) })
+      out.push({ ...run, text: url, link: true, bold: true })
+      out.push({ ...run, text: LINK_MARKER })
+      cursor = start + url.length
+    }
+    if (cursor < run.text.length) out.push({ ...run, text: run.text.slice(cursor) })
+  }
+  return out
+}
 
 /**
  * Distinct http(s) links in a message's text, in order of appearance.
@@ -26,20 +67,8 @@ export function extractLinks(text: string | undefined): string[] {
   for (const match of plain.matchAll(URL_PATTERN)) candidates.push(match[0])
   for (const candidate of candidates) {
     if (!/^https?:\/\//i.test(candidate)) continue
-    let url = candidate
-    // Keep a closing paren when the link itself opens one (wikipedia-style).
-    while (TRAILING.test(url)) {
-      const last = url[url.length - 1]
-      if (last === ')' && (url.match(/\(/g)?.length ?? 0) >= (url.match(/\)/g)?.length ?? 0)) break
-      url = url.slice(0, -1)
-    }
-    try {
-      const parsed = new URL(url)
-      if (parsed.hostname === '') continue
-    } catch {
-      continue
-    }
-    seen.add(url)
+    const url = trimLink(candidate)
+    if (url !== null) seen.add(url)
   }
   return [...seen]
 }

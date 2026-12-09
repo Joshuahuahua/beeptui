@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { extractLinks } from '@/state/links.ts'
+import { extractLinks, markLinkRuns } from '@/state/links.ts'
 
 describe('extractLinks', () => {
   test('finds http and https links, in order, deduplicated', () => {
@@ -34,5 +34,22 @@ describe('extractLinks', () => {
 
   test('refuses non-http hrefs', () => {
     expect(extractLinks('<a href="javascript:alert(1)">x</a>')).toEqual([])
+  })
+})
+
+describe('markLinkRuns', () => {
+  test('marks the link bold and adds the icon after it', () => {
+    expect(markLinkRuns([{ text: 'see https://a.example/x, ok' }])).toEqual([
+      { text: 'see ' },
+      { text: 'https://a.example/x', link: true, bold: true },
+      { text: ' 🔗' },
+      { text: ', ok' },
+    ])
+  })
+
+  test('leaves link-free runs alone', () => {
+    expect(markLinkRuns([{ text: 'hello', italic: true }])).toEqual([
+      { text: 'hello', italic: true },
+    ])
   })
 })

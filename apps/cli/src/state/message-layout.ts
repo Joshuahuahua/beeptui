@@ -11,6 +11,7 @@
 
 import type { AttachmentSummary, MessageKind } from '@/beeper/types.ts'
 import type { MessageEntity } from '@/state/types.ts'
+import { markLinkRuns } from '@/state/links.ts'
 import {
   attachmentLabel,
   dayKey,
@@ -106,6 +107,7 @@ interface Atom {
   bold: boolean
   italic: boolean
   underline: boolean
+  link: boolean
 }
 
 function toAtoms(runs: readonly StyledRun[]): Atom[] {
@@ -117,6 +119,7 @@ function toAtoms(runs: readonly StyledRun[]): Atom[] {
         bold: run.bold === true,
         italic: run.italic === true,
         underline: run.underline === true,
+        link: run.link === true,
       })
     }
   }
@@ -133,7 +136,8 @@ function toRuns(atoms: readonly Atom[]): StyledRun[] {
       last !== null &&
       last.bold === atom.bold &&
       last.italic === atom.italic &&
-      last.underline === atom.underline
+      last.underline === atom.underline &&
+      last.link === atom.link
     const tail = runs[runs.length - 1]
     if (sameStyle && tail !== undefined) {
       tail.text += atom.g
@@ -143,6 +147,7 @@ function toRuns(atoms: readonly Atom[]): StyledRun[] {
         ...(atom.bold ? { bold: true } : {}),
         ...(atom.italic ? { italic: true } : {}),
         ...(atom.underline ? { underline: true } : {}),
+        ...(atom.link ? { link: true } : {}),
       })
     }
     last = atom
@@ -267,9 +272,9 @@ function appendPhrase(lines: StyledLine[], text: string): void {
  */
 function sourceLines(message: MessageEntity): StyledLine[] {
   const text = message.text ?? ''
-  let lines: StyledLine[] = hasHtml(text)
-    ? htmlToStyledLines(text)
-    : [{ runs: text.length > 0 ? [{ text }] : [] }]
+  let lines: StyledLine[] = (
+    hasHtml(text) ? htmlToStyledLines(text) : [{ runs: text.length > 0 ? [{ text }] : [] }]
+  ).map((line) => ({ runs: markLinkRuns(line.runs) }))
 
   // Captured before the reply marker goes on: the marker is not body text, and
   // treating it as such would suppress the media placeholder on exactly the

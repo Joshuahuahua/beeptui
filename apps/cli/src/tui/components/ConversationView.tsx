@@ -85,8 +85,9 @@ function rowStyle(
 
 /** Render one styled run as nested bold/italic/underline modifier spans — those
  *  set the real terminal attributes (a `style` bool on `<span>` does not). */
-function renderRun(run: StyledRun, key: number): ReactNode {
+function renderRun(run: StyledRun, key: number, linkColor?: string): ReactNode {
   let node: ReactNode = run.text
+  if (run.link && linkColor !== undefined) node = <span style={{ fg: linkColor }}>{node}</span>
   if (run.underline) node = <u>{node}</u>
   if (run.italic) node = <i>{node}</i>
   if (run.bold) node = <b>{node}</b>
@@ -158,7 +159,11 @@ function RowContent({
   if (row.kind === 'blank') return <text> </text>
   if (row.kind === 'divider') return <Divider row={row} blockCols={blockCols} now={now} />
   if (row.kind === 'body') {
-    const body = <text style={style}>{row.runs.map((run, i) => renderRun(run, i))}</text>
+    const body = (
+      <text style={style}>
+        {row.runs.map((run, i) => renderRun(run, i, selected ? undefined : theme.accent))}
+      </text>
+    )
     return row.indent ? <box style={{ marginLeft: row.indent }}>{body}</box> : body
   }
   if (row.kind === 'image') {

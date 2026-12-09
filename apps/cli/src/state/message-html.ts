@@ -18,6 +18,8 @@ export interface StyledRun {
   bold?: boolean
   italic?: boolean
   underline?: boolean
+  /** A web link: rendered in the accent colour (set by `markLinkRuns`). */
+  link?: boolean
 }
 
 export interface StyledLine {
