@@ -204,8 +204,8 @@ export class ImagePreviewCache {
       if (out.pixels && kitty !== null && cell !== null) {
         const id = kitty.transmit({
           rgba: out.rgba,
-          width: out.cols * cell.width,
-          height: out.rows * cell.height,
+          width: out.width ?? out.cols * cell.width,
+          height: out.height ?? out.rows * cell.height,
           cols: out.cols,
           rows: out.rows,
         })

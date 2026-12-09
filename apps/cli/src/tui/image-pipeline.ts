@@ -23,7 +23,13 @@ export interface PreviewPixels {
   rgba: Uint8Array
   /** True when `rgba` is at terminal-pixel size (to be transmitted), not the cell grid. */
   pixels: boolean
+  /** Size of `rgba` in pixels when `pixels` is true (may be below the cell-grid size). */
+  width?: number
+  height?: number
 }
+
+/** Cap on transmitted pixels: huge payloads through tmux passthrough arrive damaged. */
+export const MAX_TRANSMIT_PIXELS = 400_000
 
 /** Null when the bytes cannot be decoded. */
 export function buildPreviewPixels(job: PreviewJob): PreviewPixels | null {
@@ -37,14 +43,12 @@ export function buildPreviewPixels(job: PreviewJob): PreviewPixels | null {
     cell === null ? undefined : cell.height / cell.width
   )
   if (cell !== null && fit.cols <= job.maxPlaceholderCells && fit.rows <= job.maxPlaceholderCells) {
-    const rgba = scaleRgba(
-      decoded.rgba,
-      decoded.width,
-      decoded.height,
-      fit.cols * cell.width,
-      fit.rows * cell.height
-    )
-    return { cols: fit.cols, rows: fit.rows, rgba, pixels: true }
+    const full = fit.cols * cell.width * fit.rows * cell.height
+    const shrink = Math.min(1, Math.sqrt(MAX_TRANSMIT_PIXELS / full))
+    const width = Math.max(1, Math.round(fit.cols * cell.width * shrink))
+    const height = Math.max(1, Math.round(fit.rows * cell.height * shrink))
+    const rgba = scaleRgba(decoded.rgba, decoded.width, decoded.height, width, height)
+    return { cols: fit.cols, rows: fit.rows, rgba, pixels: true, width, height }
   }
   const rgba = scaleRgba(decoded.rgba, decoded.width, decoded.height, fit.cols * 2, fit.rows * 2)
   return { cols: fit.cols, rows: fit.rows, rgba, pixels: false }

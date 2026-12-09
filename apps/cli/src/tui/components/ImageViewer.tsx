@@ -87,7 +87,7 @@ export function ImageViewer({ attachmentId, fileName, cache }: ImageViewerProps)
       >
         {body}
       </box>
-      <text style={{ fg: theme.muted, bg }}>Esc · q · v · ⏎ close</text>
+      <text style={{ fg: theme.muted, bg }}>Esc · q · v · ⏎ close · o open</text>
     </box>
   )
 }

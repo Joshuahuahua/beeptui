@@ -377,7 +377,11 @@ export function App({
     }
 
     if (s.overlay === 'imageViewer') {
-      // Esc, q, v or ⏎ dismiss; the popup is view-only.
+      // Esc, q, v or ⏎ dismiss; `o` opens the attachment externally and keeps the popup up.
+      if (key.sequence === 'o') {
+        onOpenAttachment()
+        return
+      }
       if (
         key.name === 'escape' ||
         key.name === 'return' ||
