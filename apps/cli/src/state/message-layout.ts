@@ -11,12 +11,13 @@
 
 import type { AttachmentSummary, MessageKind } from '@/beeper/types.ts'
 import type { MessageEntity } from '@/state/types.ts'
-import { markLinkRuns } from '@/state/links.ts'
+import { isLinkedAttachment, markLinkRuns } from '@/state/links.ts'
 import {
   attachmentLabel,
   dayKey,
   formatTime,
   isImageAttachment,
+  isVideoAttachment,
   messageStatusMarker,
   readReceiptMarker,
 } from '@/state/message-format.ts'
@@ -59,6 +60,8 @@ export type LayoutRow =
       of: number
       /** Sent by you: the view right-aligns the pixels under your own text. */
       own?: boolean
+      /** A video: the block is a poster frame, not the attachment itself. */
+      video?: boolean
     }
 
 /**
@@ -70,10 +73,13 @@ export type LayoutRow =
  */
 export const IMAGE_BLOCK_ROWS = 8
 
-/** The attachments this message renders as inline image blocks: image-kind
- *  with a download id. Everything else stays a text placeholder. */
+/** The attachments this message renders as inline image blocks: image-kind or video
+ *  (as a poster frame) with a download id. Everything else stays a text placeholder. */
 function imageBlockAttachments(message: MessageEntity): AttachmentSummary[] {
-  return (message.attachments ?? []).filter((a) => isImageAttachment(a) && a.id !== undefined)
+  return (message.attachments ?? []).filter(
+    (a) =>
+      (isImageAttachment(a) || isVideoAttachment(a)) && a.id !== undefined && !isLinkedAttachment(a)
+  )
 }
 
 export interface MessageLayout {
@@ -338,6 +344,7 @@ export function layOutMessage(
   }
   for (const attachment of blocks) {
     const placeholder = `[${attachmentLabel(attachment)}]`
+    const video = !isImageAttachment(attachment) && isVideoAttachment(attachment)
     for (let slice = 0; slice < IMAGE_BLOCK_ROWS; slice += 1) {
       // id is present by construction (imageBlockAttachments filters on it).
       rows.push({
@@ -347,8 +354,11 @@ export function layOutMessage(
         slice,
         of: IMAGE_BLOCK_ROWS,
         ...(own ? { own: true } : {}),
+        ...(video ? { video: true } : {}),
       })
     }
+    // The poster is only a still: say it is a video and how to play it.
+    if (video) rows.push({ kind: 'body', runs: [{ text: '▶ video · v to play' }] })
   }
   // Reactions get their own row(s) under the message (and under any image block).
   const reactions = reactionSummary(message)

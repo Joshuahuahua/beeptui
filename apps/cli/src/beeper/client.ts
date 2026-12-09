@@ -58,6 +58,8 @@ export interface BeeperAdapterOptions {
 }
 
 const DEFAULT_TIMEOUT_MS = 30_000
+/** A download waits for Beeper to fetch the whole file, which can take a while for a video. */
+const DOWNLOAD_TIMEOUT_MS = 10 * 60_000
 const DEFAULT_PAGE_LIMIT = 50
 const DEFAULT_SEARCH_LIMIT = 50
 
@@ -218,7 +220,10 @@ export class BeeperAdapter {
    */
   async downloadAttachment(id: string): Promise<{ localPath: string }> {
     return this.#guard(async () => {
-      const result = await this.#client.assets.download({ url: id })
+      const result = await this.#client.assets.download(
+        { url: id },
+        { timeout: DOWNLOAD_TIMEOUT_MS }
+      )
       if (result.error !== undefined || result.srcURL === undefined) {
         throw new Error(result.error ?? 'Attachment download returned no file path')
       }

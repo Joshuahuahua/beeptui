@@ -401,3 +401,48 @@ describe('alignOwn', () => {
     }
   })
 })
+
+describe('inline video blocks', () => {
+  const clip: AttachmentSummary = {
+    kind: 'video',
+    id: 'mxc://beeper/clip',
+    fileName: 'clip.mov',
+    mimeType: 'video/quicktime',
+  }
+
+  test('a downloadable video lays out as a poster block marked video, then a play hint', () => {
+    const rows = layOutMessage(message({ attachments: [clip] }), 80).rows
+    const block = rows.filter((r) => r.kind === 'image')
+    expect(block).toHaveLength(IMAGE_BLOCK_ROWS)
+    expect(block.every((r) => r.video === true)).toBe(true)
+    expect(bodyText(rows)).toContain('▶ video · v to play')
+  })
+
+  test('an image block is not marked video and has no play hint', () => {
+    const rows = layOutMessage(
+      message({ attachments: [{ kind: 'image', id: 'mxc://beeper/i', fileName: 'a.png' }] }),
+      80
+    ).rows
+    expect(rows.some((r) => r.kind === 'image' && r.video === true)).toBe(false)
+    expect(bodyText(rows)).not.toContain('▶ video · v to play')
+  })
+
+  test('a video without a download id stays a text placeholder', () => {
+    const rows = layOutMessage(
+      message({ attachments: [{ kind: 'video', fileName: 'clip.mov' }] }),
+      80
+    ).rows
+    expect(rows.some((r) => r.kind === 'image')).toBe(false)
+    expect(bodyText(rows)).toEqual(['[video: clip.mov]'])
+  })
+})
+
+describe('link-only attachments', () => {
+  test('an attachment that is only a web link stays text, with no image block', () => {
+    const rows = layOutMessage(
+      message({ attachments: [{ kind: 'image', id: 'https://cdn.example.com/a.mp4' }] }),
+      80
+    ).rows
+    expect(rows.some((r) => r.kind === 'image')).toBe(false)
+  })
+})

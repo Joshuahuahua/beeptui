@@ -385,6 +385,22 @@ Everything else keeps half-blocks (`docs/DECISIONS.md` 2026-08-07, 2026-12-01).
 Decode + fit + scale (`image-pipeline.ts`, pure) run in a short-lived Worker per job
 (`image-worker.ts`, driven by `image-worker-client.ts`), so a big JPEG never freezes the UI.
 Tests use the in-thread default runner.
+
+Videos reuse the same block. The cache's `video` flag swaps "download and read the file" for a poster source
+(`createPosterSource` in `video-poster.ts`: download, `ffmpeg` writes one PNG frame to stdout, then the
+downloaded file is deleted unless playing; `mxc://` ids only, never `localmxc://`). Only a frame is kept, so
+thumbnails don't leave large videos on disk. Playing downloads the video again; Beeper reports no byte
+progress, so the notice shows size and elapsed time.
+The layout adds a `▶ video · v to play` row under the poster. `v` opens the viewer popup on the poster;
+`⏎` or `p` plays it through `playVideo` (`runtime.ts`) and `createVideoPlayer` (`video-play.ts`),
+which suspends the renderer and runs `mpv --vo=kitty --vo-kitty-use-shm=yes` on the terminal, then resumes
+and invalidates the preview cache (the terminal's images are rebuilt). Needs `ffmpeg` (poster) and `mpv`
+(playback) on `PATH`; without them the poster stays a text placeholder and play shows a named notice (`o` still
+opens the file externally). Playback is full-screen, not inline. In tmux with `allow-passthrough on` and a kitty-family outer terminal, mpv's stdout is piped and each kitty escape
+is wrapped for tmux (`createApcWrapper`, with the terminal size passed as `--vo-kitty-*` because a pipe can't be asked).
+Otherwise tmux and screen get `--vo=tct` (truecolor half-blocks), since the picture would be dropped.
+A link straight to a video file in a message's text (`firstVideoLink`) plays on `v` with no thumbnail (`playVideoLink`):
+mpv streams it, `--ytdl=no`, nothing is fetched until pressed (`docs/DECISIONS.md` 2026-12-08).
 The compiled binary embeds the worker as an extra entrypoint
 (`bun build src/cli/index.ts src/tui/image-worker.ts --compile`); `workerUrl()` resolves it.
 The viewer popup (`v`) asks the cache with `priority` (front of the queue); closing it calls

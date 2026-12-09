@@ -101,7 +101,7 @@ export const KEYMAP: readonly Binding[] = [
     keys: ['v'],
     display: 'v',
     command: 'view-image',
-    description: 'View the selected image enlarged',
+    description: 'View the selected image or video',
     context: 'conversation',
   },
   {

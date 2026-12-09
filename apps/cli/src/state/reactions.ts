@@ -1,4 +1,6 @@
 import type { AttachmentSummary } from '@/beeper/types.ts'
+import { isLinkedAttachment } from '@/state/links.ts'
+import { isImageAttachment, isVideoAttachment } from '@/state/message-format.ts'
 /**
  * The limited quick-reaction set and the conversation action-menu items. Pure
  * data, kept out of the TUI so the reducer can clamp cursors against these
@@ -41,6 +43,18 @@ export function firstImageAttachment(
   message: { attachments?: readonly AttachmentSummary[] | undefined } | null
 ): (AttachmentSummary & { id: string }) | null {
   const found = message?.attachments?.find((a) => a.kind === 'image' && a.id !== undefined)
+  return found?.id === undefined ? null : { ...found, id: found.id }
+}
+
+/** The first attachment `v` can show: an image, or a video (shown as a poster frame to play).
+ *  The same precondition the inline block uses. */
+export function firstPreviewAttachment(
+  message: { attachments?: readonly AttachmentSummary[] | undefined } | null
+): (AttachmentSummary & { id: string }) | null {
+  const found = message?.attachments?.find(
+    (a) =>
+      a.id !== undefined && !isLinkedAttachment(a) && (isImageAttachment(a) || isVideoAttachment(a))
+  )
   return found?.id === undefined ? null : { ...found, id: found.id }
 }
 

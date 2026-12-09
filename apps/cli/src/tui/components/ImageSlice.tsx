@@ -25,6 +25,8 @@ interface ImageSliceOptions extends RenderableOptions<ImageSliceRenderable> {
    *  for the same entry, whatever this element's flexed width resolves to. */
   blockCols?: number
   cache?: ImagePreviewCache | null
+  /** The block is a video's poster frame. */
+  video?: boolean
   /** Cache version at mount/update — a prop bump marks the tree dirty when
    *  an entry lands, so a paint follows without polling. */
   version?: number
@@ -36,6 +38,7 @@ export class ImageSliceRenderable extends Renderable {
   of = 1
   blockCols = 0
   cache: ImagePreviewCache | null = null
+  video = false
   version = 0
 
   constructor(ctx: RenderContext, options: ImageSliceOptions) {
@@ -45,12 +48,13 @@ export class ImageSliceRenderable extends Renderable {
     this.of = options.of ?? 1
     this.blockCols = options.blockCols ?? 0
     this.cache = options.cache ?? null
+    this.video = options.video ?? false
     this.version = options.version ?? 0
   }
 
   protected override renderSelf(buffer: OptimizedBuffer): void {
     if (this.cache === null || this.attachmentId === '' || this.blockCols <= 0) return
-    const entry = this.cache.get(this.attachmentId, this.blockCols, this.of)
+    const entry = this.cache.get(this.attachmentId, this.blockCols, this.of, false, this.video)
     if (entry.status !== 'ready' || this.slice >= entry.rows) return
     if (entry.kitty !== undefined) {
       // Terminal-held pixels: the row is placeholder cells whose colour names the image.

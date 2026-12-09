@@ -172,7 +172,9 @@ function RowContent({
     // placeholder on the block's first row, blanks beneath (invariant 8:
     // the block is never a silent gap, and a failure never fakes pixels).
     const entry =
-      cache !== null && blockCols > 0 ? cache.get(row.attachmentId, blockCols, row.of) : null
+      cache !== null && blockCols > 0
+        ? cache.get(row.attachmentId, blockCols, row.of, false, row.video === true)
+        : null
     if (entry?.status === 'ready') {
       if (row.slice >= entry.rows) return <text> </text>
       // Your own images sit against the right edge, under your own text.
@@ -184,12 +186,19 @@ function RowContent({
           of={row.of}
           blockCols={blockCols}
           cache={cache}
+          video={row.video === true}
           version={cache?.version ?? 0}
           style={{ height: 1, width: shift > 0 ? entry.cols : '100%', marginLeft: shift }}
         />
       )
     }
-    const hint = entry?.status === 'loading' ? ' …' : ''
+    // A video's thumbnail needs the whole video fetched first, so say what is going on.
+    const hint =
+      entry?.status === 'loading'
+        ? row.video === true
+          ? ' ⟳ fetching video for thumbnail…'
+          : ' …'
+        : ''
     const label = row.slice === 0 ? `${row.placeholder}${hint}` : ' '
     const shift = row.own === true ? Math.max(0, blockCols - displayWidth(label)) : 0
     const text = <text style={style}>{label}</text>

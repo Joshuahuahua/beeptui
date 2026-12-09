@@ -76,3 +76,50 @@ export function extractLinks(text: string | undefined): string[] {
 export function messageLinks(message: Pick<MessageSummary, 'text'> | null | undefined): string[] {
   return extractLinks(message?.text)
 }
+
+const VIDEO_EXTENSIONS = new Set(['.mp4', '.mov', '.m4v', '.webm', '.mkv'])
+
+/** Whether a link points straight at a video file, judged by the path's extension (the query is
+ *  ignored). Only http(s) links count. Nothing is fetched to decide this. */
+export function isVideoLink(url: string): boolean {
+  try {
+    const parsed = new URL(url)
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false
+    const dot = parsed.pathname.lastIndexOf('.')
+    return dot !== -1 && VIDEO_EXTENSIONS.has(parsed.pathname.slice(dot).toLowerCase())
+  } catch {
+    return false
+  }
+}
+
+const isHttp = (value: string | undefined): value is string =>
+  value !== undefined && /^https?:\/\//i.test(value)
+
+/** An attachment whose id is itself a web URL (an embed the bridge could not store). Beeper has
+ *  nothing to download for it, and fetching it ourselves would go to a host that is not Beeper. */
+export function isLinkedAttachment(attachment: { id?: string | undefined }): attachment is {
+  id: string
+} {
+  return isHttp(attachment.id)
+}
+
+interface LinkSource {
+  text?: string | undefined
+  attachments?: readonly { id?: string | undefined; fileName?: string | undefined }[] | undefined
+}
+
+/** Every web link a message carries: in its text, and on attachments that are only links. */
+export function allMessageLinks(message: LinkSource | null | undefined): string[] {
+  const found = extractLinks(message?.text)
+  for (const a of message?.attachments ?? []) {
+    for (const candidate of [a.id, a.fileName]) {
+      if (isHttp(candidate) && !found.includes(candidate)) found.push(candidate)
+    }
+  }
+  return found
+}
+
+/** The first link in the message that points at a video file, or null. */
+export function firstVideoLink(message: LinkSource | null | undefined): string | null {
+  return allMessageLinks(message).find(isVideoLink) ?? null
+}

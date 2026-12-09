@@ -7,6 +7,8 @@ import { useTheme } from '@/tui/theme/context.tsx'
 export interface ImageViewerProps {
   attachmentId: string
   fileName?: string | undefined
+  /** A video: the popup shows its poster frame and offers to play it. */
+  video?: boolean
   cache: ImagePreviewCache | null
 }
 
@@ -22,7 +24,7 @@ const MARGIN_ROWS = 2
  * Loading and failed states are named, never a blank box (invariant 8).
  * Presentational: the App owns input (Esc / q / v / ⏎ close).
  */
-export function ImageViewer({ attachmentId, fileName, cache }: ImageViewerProps) {
+export function ImageViewer({ attachmentId, fileName, video = false, cache }: ImageViewerProps) {
   const theme = useTheme()
   const { width, height } = useTerminalDimensions()
   useSyncExternalStore(
@@ -34,7 +36,7 @@ export function ImageViewer({ attachmentId, fileName, cache }: ImageViewerProps)
   // Inside the border (2) and the footer line (1).
   const blockCols = boxWidth - 2
   const blockRows = boxHeight - 3
-  const entry = cache?.get(attachmentId, blockCols, blockRows, true) ?? null
+  const entry = cache?.get(attachmentId, blockCols, blockRows, true, video) ?? null
   const bg = theme.menuBg
 
   let body
@@ -49,6 +51,7 @@ export function ImageViewer({ attachmentId, fileName, cache }: ImageViewerProps)
             of={blockRows}
             blockCols={blockCols}
             cache={cache}
+            video={video}
             version={cache?.version ?? 0}
             style={{ height: 1, width: entry.cols }}
           />
@@ -57,13 +60,19 @@ export function ImageViewer({ attachmentId, fileName, cache }: ImageViewerProps)
     )
   } else {
     const message =
-      entry === null || entry.status === 'failed' ? 'Image preview unavailable.' : 'Loading image …'
+      entry === null || entry.status === 'failed'
+        ? `${video ? 'Video' : 'Image'} preview unavailable${
+            entry?.status === 'failed' && entry.reason !== undefined ? `: ${entry.reason}` : '.'
+          }`
+        : video
+          ? 'Loading video …'
+          : 'Loading image …'
     body = <text style={{ fg: theme.muted, bg }}>{message}</text>
   }
 
   return (
     <box
-      title={fileName ?? 'Image'}
+      title={fileName ?? (video ? 'Video' : 'Image')}
       border
       borderColor={theme.borderFocused}
       style={{
@@ -87,7 +96,9 @@ export function ImageViewer({ attachmentId, fileName, cache }: ImageViewerProps)
       >
         {body}
       </box>
-      <text style={{ fg: theme.muted, bg }}>Esc · q · v · ⏎ close · o open</text>
+      <text style={{ fg: theme.muted, bg }}>
+        {video ? '⏎ · p play · Esc · q · v close · o open' : 'Esc · q · v · ⏎ close · o open'}
+      </text>
     </box>
   )
 }

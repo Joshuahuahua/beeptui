@@ -17,10 +17,11 @@ import { checkCapability } from '@/state/capabilities.ts'
 import { NARROW_WIDTH, conversationCapacity } from '@/state/conversation-scroll.ts'
 import {
   conversationActionsFor,
-  firstImageAttachment,
+  firstPreviewAttachment,
   QUICK_REACTIONS,
   SETTINGS_ITEMS,
 } from '@/state/reactions.ts'
+import { isImageAttachment, isVideoAttachment } from '@/state/message-format.ts'
 import { RAIL_ARCHIVED_ID, RAIL_SETTINGS_ID } from '@/state/types.ts'
 import { edgeSelection, moveSelection } from '@/tui/navigation.ts'
 import { helpGroups, KEYMAP, resolveCommand, resolveKey, type Binding } from '@/tui/keymap.ts'
@@ -29,7 +30,7 @@ import type { Store } from '@/state/store.ts'
 import { InboxPane, networkColor, type NetworkColors } from '@/tui/components/InboxPane.tsx'
 import { NetworkRail } from '@/tui/components/NetworkRail.tsx'
 import { LinkMenu } from '@/tui/components/LinkMenu.tsx'
-import { messageLinks } from '@/state/links.ts'
+import { allMessageLinks, firstVideoLink, messageLinks } from '@/state/links.ts'
 import { MuteMenu } from '@/tui/components/MuteMenu.tsx'
 import { muteOptionsFor, type MuteOption } from '@/state/mute.ts'
 import { SettingsMenu } from '@/tui/components/SettingsMenu.tsx'
@@ -80,6 +81,10 @@ export interface AppProps {
   onMuteChat: (chatId: string, option: MuteOption) => void
   /** Open the selected message's attachment in the OS viewer. */
   onOpenAttachment: () => void
+  /** Play the selected message's video in the terminal (needs mpv). */
+  onPlayVideo?: () => void
+  /** Play a video link from the message text in the terminal (needs mpv). */
+  onPlayVideoLink?: (url: string) => void
   /** Open a link from a message in the default browser. */
   onOpenLink: (url: string) => void
   /** Save the selected message's attachment to Downloads. */
@@ -121,6 +126,8 @@ export function App({
   onArchiveChat,
   onMuteChat,
   onOpenAttachment,
+  onPlayVideo,
+  onPlayVideoLink,
   onOpenLink,
   onSaveAttachment,
   onReact,
@@ -399,8 +406,15 @@ export function App({
 
     if (s.overlay === 'imageViewer') {
       // Esc, q, v or ⏎ dismiss; `o` opens the attachment externally and keeps the popup up.
+      // On a video, ⏎ or `p` plays it in the terminal instead of dismissing.
       if (key.sequence === 'o') {
         onOpenAttachment()
+        return
+      }
+      const viewed = firstPreviewAttachment(selectSelectedMessage(s))
+      const isVideo = viewed !== null && isVideoAttachment(viewed) && !isImageAttachment(viewed)
+      if (isVideo && (key.sequence === 'p' || key.name === 'return' || key.name === 'enter')) {
+        onPlayVideo?.()
         return
       }
       if (
@@ -692,7 +706,14 @@ export function App({
         return
       }
       if (key.sequence === 'y') {
-        const text = htmlToPlainText(selectSelectedMessage(s)?.text ?? '').trim()
+        const target = selectSelectedMessage(s)
+        const text = htmlToPlainText(target?.text ?? '').trim()
+        // A message that is only a link attachment has no text, so copy its link instead.
+        const link = text.length === 0 ? (allMessageLinks(target)[0] ?? null) : null
+        if (link !== null) {
+          onYank?.(link)
+          return
+        }
         if (text.length === 0) {
           store.dispatch({ type: 'notice/shown', message: 'Nothing to copy on this message.' })
         } else {
@@ -744,10 +765,20 @@ export function App({
         break
       case 'view-image':
         // `v` pops the selected message's image up enlarged in the middle of the screen.
-        if (firstImageAttachment(selectSelectedMessage(s)) !== null) {
+        if (firstPreviewAttachment(selectSelectedMessage(s)) !== null) {
           store.dispatch({ type: 'overlay/opened', overlay: 'imageViewer' })
         } else {
-          store.dispatch({ type: 'notice/shown', message: 'No image on the selected message.' })
+          // A link straight to a video plays on request (mpv streams it); nothing is fetched
+          // for a thumbnail, so the message stays as it is until you press v.
+          const videoLink = firstVideoLink(selectSelectedMessage(s))
+          if (videoLink !== null && onPlayVideoLink !== undefined) {
+            onPlayVideoLink(videoLink)
+          } else {
+            store.dispatch({
+              type: 'notice/shown',
+              message: 'No image or video on the selected message.',
+            })
+          }
         }
         break
       case 'open':
@@ -852,7 +883,7 @@ export function App({
     ) : null
 
   const viewedImage =
-    state.overlay === 'imageViewer' ? firstImageAttachment(selectSelectedMessage(state)) : null
+    state.overlay === 'imageViewer' ? firstPreviewAttachment(selectSelectedMessage(state)) : null
 
   const overlayPane =
     state.overlay === 'help' ? (
@@ -979,6 +1010,7 @@ export function App({
           <ImageViewer
             attachmentId={viewedImage.id}
             fileName={viewedImage.fileName}
+            video={isVideoAttachment(viewedImage) && !isImageAttachment(viewedImage)}
             cache={previewCache}
           />
         ) : null}

@@ -65,8 +65,8 @@ describe('ImagePreviewCache', () => {
     const done = settled(cache)
     cache.get('a', 20, 8)
     await done
-    expect(cache.get('a', 20, 8)).toEqual({ status: 'failed' })
-    expect(cache.get('a', 20, 8)).toEqual({ status: 'failed' })
+    expect(cache.get('a', 20, 8)).toMatchObject({ status: 'failed' })
+    expect(cache.get('a', 20, 8)).toMatchObject({ status: 'failed' })
     expect(calls).toBe(1)
   })
 
@@ -182,5 +182,66 @@ describe('default file reader', () => {
     expect(cache.get('a', 20, 8, true)).toEqual({ status: 'loading' })
     await new Promise((r) => setTimeout(r, 20))
     expect(downloads).toBe(2)
+  })
+})
+
+describe('video posters', () => {
+  const frame = pngBytes(64, 36)
+
+  function videoCache(extract: (id: string) => Promise<Uint8Array | null>) {
+    return new ImagePreviewCache({
+      download: async () => {
+        throw new Error('the cache must leave a video download to the poster source')
+      },
+      poster: extract,
+    })
+  }
+
+  test('a video entry is built from the extracted frame', async () => {
+    const cache = videoCache(async () => frame)
+    const pending = settled(cache)
+    expect(cache.get('v1', 20, 8, false, true).status).toBe('loading')
+    await pending
+    expect(cache.get('v1', 20, 8, false, true).status).toBe('ready')
+  })
+
+  test('a poster shared by two sizes is copied, since the decoder takes the bytes it is given', async () => {
+    const shared = pngBytes(64, 36)
+    const seen: Uint8Array[] = []
+    const cache = new ImagePreviewCache({
+      download: async () => ({ localPath: '/x' }),
+      poster: async () => shared,
+      run: (job) => {
+        seen.push(job.bytes)
+        return { result: Promise.resolve(null), cancel: () => {} }
+      },
+    })
+    const first = settled(cache)
+    cache.get('v1', 20, 8, false, true)
+    await first
+    const second = settled(cache)
+    cache.get('v1', 40, 16, true, true)
+    await second
+    expect(seen).toHaveLength(2)
+    expect(seen[0]?.buffer).not.toBe(shared.buffer)
+    expect(seen[1]?.buffer).not.toBe(seen[0]?.buffer)
+  })
+
+  test('no frame means a failed entry, never a fake preview', async () => {
+    const cache = videoCache(async () => null)
+    const pending = settled(cache)
+    cache.get('v1', 20, 8, false, true)
+    await pending
+    expect(cache.get('v1', 20, 8, false, true).status).toBe('failed')
+  })
+
+  test('without a poster source a video stays failed', async () => {
+    const cache = new ImagePreviewCache({
+      download: async () => ({ localPath: '/synthetic/clip' }),
+    })
+    const pending = settled(cache)
+    cache.get('v1', 20, 8, false, true)
+    await pending
+    expect(cache.get('v1', 20, 8, false, true).status).toBe('failed')
   })
 })

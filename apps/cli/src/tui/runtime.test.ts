@@ -1,3 +1,4 @@
+import { PlaybackError } from '@/tui/video-play.ts'
 import { describe, expect, test } from 'bun:test'
 import {
   applyWatchEvent,
@@ -5,6 +6,8 @@ import {
   bootstrap,
   loadOlderMessages,
   openAttachment,
+  playVideo,
+  playVideoLink,
   openChat,
   refreshChats,
   resyncAfterReconnect,
@@ -819,6 +822,77 @@ describe('attachments', () => {
     expect(notices).toContain('Opened attachment.')
     // invariant 6: the local path must never leak into a user-facing notice.
     expect(notices.some((m) => m.includes('/secret/cache'))).toBe(false)
+  })
+
+  test('playVideo downloads then plays the local path; a failure is a named notice', async () => {
+    const played: string[] = []
+    const ok = capture()
+    await playVideo(
+      gateway({ downloadAttachment: async () => ({ localPath: '/secret/cache/clip.mov' }) }),
+      ok.dispatch,
+      () => withSelectedAttachment(),
+      async (p) => {
+        played.push(p)
+      }
+    )
+    expect(played).toEqual(['/secret/cache/clip.mov'])
+    // The waiting notice is cleared once the download is done and playback starts.
+    expect(ok.events.at(-1)?.type).toBe('notice/cleared')
+
+    const bad = capture()
+    await playVideo(
+      gateway({ downloadAttachment: async () => ({ localPath: '/secret/cache/clip.mov' }) }),
+      bad.dispatch,
+      () => withSelectedAttachment(),
+      async () => {
+        throw new PlaybackError('mpv is not installed')
+      }
+    )
+    const notices = bad.events.map((e) => (e as { message?: string }).message)
+    expect(notices.some((m) => m?.startsWith("Couldn't play video — mpv is not installed"))).toBe(
+      true
+    )
+    expect(notices.some((m) => m?.includes('/secret/cache'))).toBe(false)
+  })
+
+  test('playVideoLink plays a video link on request and refuses anything else', async () => {
+    const played: string[] = []
+    const ok = capture()
+    await playVideoLink(ok.dispatch, 'https://cdn.example.com/x.mp4?k=1', async (u) => {
+      played.push(u)
+    })
+    expect(played).toEqual(['https://cdn.example.com/x.mp4?k=1'])
+    const shown = ok.events.map((e) => (e as { message?: string }).message ?? '')
+    expect(shown.some((m) => m.includes('cdn.example.com'))).toBe(false)
+
+    const bad = capture()
+    await playVideoLink(bad.dispatch, 'https://example.com/page', async (u) => {
+      played.push(u)
+    })
+    expect(played).toHaveLength(1)
+  })
+
+  test('openAttachment opens a link-only attachment in the browser, with no download', async () => {
+    let downloaded = false
+    const urls: string[] = []
+    const { dispatch } = capture()
+    const state = withSelectedAttachment({ id: 'https://cdn.example.com/a.mp4' })
+    await openAttachment(
+      gateway({
+        downloadAttachment: async () => {
+          downloaded = true
+          return { localPath: '/x' }
+        },
+      }),
+      dispatch,
+      () => state,
+      async () => {},
+      async (u) => {
+        urls.push(u)
+      }
+    )
+    expect(downloaded).toBe(false)
+    expect(urls).toEqual(['https://cdn.example.com/a.mp4'])
   })
 
   test('openAttachment reports a failure honestly and does not open anything', async () => {

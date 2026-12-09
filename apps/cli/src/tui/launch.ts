@@ -32,6 +32,8 @@ import {
   muteChat,
   sendReaction,
   openAttachment,
+  playVideo,
+  playVideoLink,
   openLink,
   openChat,
   refreshChats,
@@ -45,6 +47,8 @@ import {
 } from '@/tui/runtime.ts'
 import { readClipboardText, writeClipboardText, type PasteResult } from '@/tui/clipboard-text.ts'
 import { openFile, openUrl, runNotifier, saveToDownloads } from '@/tui/os-open.ts'
+import { createPosterSource } from '@/tui/video-poster.ts'
+import { createVideoPlayer, isPlaying } from '@/tui/video-play.ts'
 import { buildNotifyArgs, shouldNotify } from '@/tui/notify.ts'
 import { setReadReceiptGlyph } from '@/state/message-format.ts'
 import { applyKeymapOverrides, KEYMAP } from '@/tui/keymap.ts'
@@ -160,6 +164,10 @@ export async function launch(
     download: (id) => gateway.downloadAttachment(id),
     run: workerRunner,
     kitty,
+    poster: createPosterSource({
+      download: (id) => gateway.downloadAttachment(id),
+      inUse: isPlaying,
+    }),
   })
 
   let watch: WatchHandle | null = null
@@ -261,7 +269,40 @@ export async function launch(
     void muteChat(gateway, store.dispatch, store.getState, chatId, option, Date.now())
   }
   const onOpenAttachment = () => {
-    void openAttachment(gateway, store.dispatch, store.getState, openFile)
+    void openAttachment(gateway, store.dispatch, store.getState, openFile, openUrl)
+  }
+  // mpv draws frames through the kitty graphics protocol and needs the terminal to itself, so
+  // the TUI steps aside while it plays. The images the terminal held are rebuilt afterwards.
+  const playInTerminal = createVideoPlayer(
+    async (work) => {
+      renderer.suspend()
+      try {
+        return await work()
+      } finally {
+        renderer.resume()
+        previewCache.invalidate()
+      }
+    },
+    undefined,
+    {
+      // Inside tmux mpv's kitty output needs wrapping; only offered when the previews work too.
+      tmuxKitty: () => {
+        const r = renderer.resolution
+        if (!kitty.enabled || r === null) return null
+        return {
+          cols: renderer.terminalWidth,
+          rows: renderer.terminalHeight,
+          pixelWidth: r.width,
+          pixelHeight: r.height,
+        }
+      },
+    }
+  )
+  const onPlayVideo = () => {
+    void playVideo(gateway, store.dispatch, store.getState, playInTerminal)
+  }
+  const onPlayVideoLink = (url: string) => {
+    void playVideoLink(store.dispatch, url, playInTerminal)
   }
   const onOpenLink = (url: string) => {
     void openLink(store.dispatch, url, openUrl)
@@ -302,6 +343,8 @@ export async function launch(
       onArchiveChat,
       onMuteChat,
       onOpenAttachment,
+      onPlayVideo,
+      onPlayVideoLink,
       onOpenLink,
       onSaveAttachment,
       onReact,

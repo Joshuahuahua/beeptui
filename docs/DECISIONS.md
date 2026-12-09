@@ -409,3 +409,19 @@ lives in `CLAUDE.md`. If parallel agent sessions become the norm, revisit worktr
 **Why.** Beeper's send endpoint takes a single `attachment`. Splitting extra images into follow-up sends would mean several sends from one Enter (invariant 5).
 
 **Consequences.** A second paste shows a notice. macOS and Windows clipboard readers are future work.
+
+### 2026-12-08 · Videos: poster frame in chat, mpv in the terminal to play
+
+**Decision.** A video attachment shows a poster frame (ffmpeg) as an inline image block. `v` then ⏎ plays it with `mpv --vo=kitty`, with the TUI suspended.
+
+**Why.** Terminals have no video primitive; mpv's kitty output is the cheapest path that works in Ghostty. Inline frame streaming through OpenTUI's render loop is much riskier.
+
+**Consequences.** Playback is full-screen and needs mpv and ffmpeg on `PATH`. Inline playback is future work.
+
+### 2026-12-08 · Video links play on request via mpv, no thumbnail
+
+**Decision.** `v` on a message whose text links straight to a video file (.mp4, .mov, .m4v, .webm, .mkv) plays it with mpv. Nothing is fetched for a thumbnail, and nothing happens until the key is pressed.
+
+**Why.** Invariant 7 forbids outbound requests except to Beeper, which rules out fetching posters from other hosts. Playing on request is the same as `o` opening a link in the browser: the user asks, an external program makes the request.
+
+**Consequences.** mpv runs with `--ytdl=no` so it never invokes yt-dlp. The URL is never shown in a notice. Revisit if invariant 7 is read as covering user-initiated external requests.

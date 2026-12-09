@@ -16,6 +16,11 @@ export function isImageAttachment(attachment: AttachmentSummary): boolean {
   return attachment.kind === 'image' || (attachment.mimeType?.startsWith('image/') ?? false)
 }
 
+/** Is this attachment a video we can show a poster frame for and play? */
+export function isVideoAttachment(attachment: AttachmentSummary): boolean {
+  return attachment.kind === 'video' || (attachment.mimeType?.startsWith('video/') ?? false)
+}
+
 /** Compact human-readable byte size (e.g. `20 KB`, `1.4 MB`). */
 export function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`

@@ -3,6 +3,9 @@ import type {
   MessageSearchOptions,
   MessageSearchPage,
 } from '@/beeper/client.ts'
+import { isLinkedAttachment, isVideoLink } from '@/state/links.ts'
+import { formatSize } from '@/state/message-format.ts'
+import { PlaybackError } from '@/tui/video-play.ts'
 import { BeeperError, normalizeError } from '@/beeper/errors.ts'
 import type {
   Account,
@@ -556,7 +559,8 @@ export async function openAttachment(
   gateway: Gateway,
   dispatch: Dispatch,
   getState: () => AppState,
-  opener: FileOpener
+  opener: FileOpener,
+  linkOpener?: UrlOpener
 ): Promise<void> {
   const picked = selectableAttachment(getState)
   if ('reason' in picked) {
@@ -564,6 +568,11 @@ export async function openAttachment(
     return
   }
   const { attachment } = picked
+  // An attachment that is only a web link has nothing in Beeper to download: open the link.
+  if (isLinkedAttachment(attachment) && linkOpener !== undefined) {
+    await openLink(dispatch, attachment.id, linkOpener)
+    return
+  }
   dispatch({ type: 'notice/shown', message: 'Opening attachment…' })
   try {
     const { localPath } = await gateway.downloadAttachment(attachment.id)
@@ -572,6 +581,74 @@ export async function openAttachment(
   } catch (err) {
     const error = normalizeError(err)
     dispatch({ type: 'notice/shown', message: `Couldn't open attachment — ${error.message}` })
+  }
+}
+
+export type VideoPlayerFn = (localPath: string) => Promise<void>
+
+/**
+ * Download the selected message's video and play it in the terminal.
+ * The player owns the terminal while it runs, so this resolves only once playback is over.
+ * A failure (no player installed, file gone) is a named notice, never a silent no-op
+ * (invariant 8), and no path ever reaches a notice (invariant 6).
+ */
+export async function playVideo(
+  gateway: Gateway,
+  dispatch: Dispatch,
+  getState: () => AppState,
+  player: VideoPlayerFn
+): Promise<void> {
+  const picked = selectableAttachment(getState)
+  if ('reason' in picked) {
+    dispatch({ type: 'notice/shown', message: picked.reason })
+    return
+  }
+  // Beeper reports no byte progress for a download, so show what is known: the size and the
+  // time spent. The notice is replaced as soon as playback starts, or by the failure.
+  const { fileSize } = picked.attachment
+  const size = fileSize !== undefined ? ` (${formatSize(fileSize)})` : ''
+  const started = Date.now()
+  const showWaiting = () =>
+    dispatch({
+      type: 'notice/shown',
+      message: `Downloading video${size}… ${Math.round((Date.now() - started) / 1000)}s`,
+    })
+  showWaiting()
+  const ticker = setInterval(showWaiting, 1000)
+  try {
+    const { localPath } = await gateway.downloadAttachment(picked.attachment.id)
+    clearInterval(ticker)
+    dispatch({ type: 'notice/cleared' })
+    await player(localPath)
+  } catch (err) {
+    clearInterval(ticker)
+    // A playback error carries its own plain-language reason (no path in it).
+    const reason = err instanceof PlaybackError ? err.message : normalizeError(err).message
+    dispatch({ type: 'notice/shown', message: `Couldn't play video — ${reason}` })
+  }
+}
+
+/**
+ * Play a video link from a message, only when the user asks (`v` on it).
+ * The player (mpv) makes the request, as the browser does for `o`; the app fetches nothing
+ * itself and never shows the URL in a notice (invariant 6).
+ */
+export async function playVideoLink(
+  dispatch: Dispatch,
+  url: string,
+  player: VideoPlayerFn
+): Promise<void> {
+  if (!isVideoLink(url)) {
+    dispatch({ type: 'notice/shown', message: "Couldn't play video — not a video link" })
+    return
+  }
+  dispatch({ type: 'notice/shown', message: 'Playing video link… (Beeper is not involved)' })
+  try {
+    await player(url)
+    dispatch({ type: 'notice/cleared' })
+  } catch (err) {
+    const reason = err instanceof PlaybackError ? err.message : normalizeError(err).message
+    dispatch({ type: 'notice/shown', message: `Couldn't play video — ${reason}` })
   }
 }
 

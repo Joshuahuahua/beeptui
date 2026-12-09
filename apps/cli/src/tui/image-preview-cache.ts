@@ -14,6 +14,8 @@
  * as the scale is done.
  */
 
+import { BeeperError } from '@/beeper/errors.ts'
+import { PosterError } from '@/tui/video-poster.ts'
 import { buildPreviewPixels } from '@/tui/image-pipeline.ts'
 import type { PreviewRun, PreviewRunner } from '@/tui/image-worker-client.ts'
 import { MAX_PLACEHOLDER_CELLS } from '@/tui/kitty-graphics.ts'
@@ -22,7 +24,11 @@ import { toLocalPath } from '@/tui/os-open.ts'
 
 export type PreviewEntry =
   | { status: 'loading' }
-  | { status: 'failed' }
+  | {
+      status: 'failed'
+      /** Why, in words safe to show (never a path or a body). */
+      reason?: string
+    }
   | {
       status: 'ready'
       /** RGBA on the supersample grid: (2·cols) × (2·rows) pixels.
@@ -51,6 +57,9 @@ interface PreviewIo {
   run?: PreviewRunner
   /** Refuse files larger than this many bytes before decoding. */
   maxFileBytes?: number
+  /** Downloads a video, takes one frame as PNG bytes, and cleans up the download; null when it
+   *  cannot. Without it, videos stay a text placeholder. */
+  poster?: (attachmentId: string) => Promise<Uint8Array | null>
 }
 
 /** One unit of queued work, cancellable at any stage. */
@@ -73,12 +82,20 @@ const inlineRunner: PreviewRunner = (job) => {
   return { result: Promise.resolve(result), cancel: () => {} } satisfies PreviewRun
 }
 
+/** A short reason that is safe to show: the adapter's normalized message, or a fixed phrase. */
+function failureReason(err: unknown): string {
+  if (err instanceof PosterError) return err.message
+  if (err instanceof BeeperError) return err.message
+  return 'the download or read failed'
+}
+
 const DEFAULT_CONCURRENCY = 2
 const DEFAULT_CAPACITY = 64
 const DEFAULT_MAX_FILE_BYTES = 25 * 1024 * 1024
 
 export class ImagePreviewCache {
-  #io: Required<Omit<PreviewIo, 'kitty'>>
+  #io: Required<Omit<PreviewIo, 'kitty' | 'poster'>>
+  #poster: ((attachmentId: string) => Promise<Uint8Array | null>) | null
   /** Jobs by entry key while loading, so a priority entry can be cancelled. */
   #jobs = new Map<string, Job>()
   #priority = new Set<string>()
@@ -93,6 +110,7 @@ export class ImagePreviewCache {
 
   constructor(io: PreviewIo) {
     this.#kitty = io.kitty ?? null
+    this.#poster = io.poster ?? null
     this.#io = {
       download: io.download,
       // The adapter hands back whatever Beeper reports — a plain path in
@@ -113,7 +131,9 @@ export class ImagePreviewCache {
     blockCols: number,
     blockRows: number,
     /** Jump the queue and make the entry cancellable via `cancelPriority` (the viewer popup). */
-    priority = false
+    priority = false,
+    /** A video: the entry is a poster frame taken from the downloaded file. */
+    video = false
   ): PreviewEntry {
     const key = `${attachmentId}@${blockCols}x${blockRows}`
     const existing = this.#entries.get(key)
@@ -129,7 +149,7 @@ export class ImagePreviewCache {
       cancelled: false,
       key,
       run: async () => {
-        const produced = await this.#produce(job, attachmentId, blockCols, blockRows)
+        const produced = await this.#produce(job, attachmentId, blockCols, blockRows, video)
         // Cancelled mid-flight: the entry is gone and nobody is waiting on it.
         if (job.cancelled) return
         this.#jobs.delete(key)
@@ -180,13 +200,30 @@ export class ImagePreviewCache {
     job: Job,
     attachmentId: string,
     blockCols: number,
-    blockRows: number
+    blockRows: number,
+    video: boolean
   ): Promise<PreviewEntry> {
     try {
-      const { localPath } = await this.#io.download(attachmentId)
+      let bytes: Uint8Array | null
+      if (video) {
+        // The video itself can be huge; only the extracted frame is held in memory.
+        bytes = this.#poster === null ? null : await this.#poster(attachmentId)
+        if (bytes === null) {
+          return {
+            status: 'failed',
+            reason: this.#poster === null ? 'video previews are off' : 'no frame could be read',
+          }
+        }
+        // The decode worker takes ownership of the bytes it is handed, and a remembered poster
+        // is shared by every size of the same video, so each job works on its own copy.
+        bytes = bytes.slice()
+      } else {
+        const { localPath } = await this.#io.download(attachmentId)
+        if (job.cancelled) return { status: 'failed' }
+        bytes = await this.#io.readFile(localPath)
+        if (bytes.byteLength > this.#io.maxFileBytes) return { status: 'failed' }
+      }
       if (job.cancelled) return { status: 'failed' }
-      const bytes = await this.#io.readFile(localPath)
-      if (job.cancelled || bytes.byteLength > this.#io.maxFileBytes) return { status: 'failed' }
       const kitty = this.#kitty
       // With real pixels the terminal's actual cell shape decides the fit, so the image
       // fills the block without being squashed or stretched.
@@ -222,10 +259,10 @@ export class ImagePreviewCache {
         return { status: 'failed' }
       }
       return { status: 'ready', rgba: out.rgba, cols: out.cols, rows: out.rows }
-    } catch {
+    } catch (err) {
       // Download/read failed. The entry parks as failed; the placeholder is
       // the honest output and nothing spins on retries.
-      return { status: 'failed' }
+      return { status: 'failed', reason: failureReason(err) }
     }
   }
 
