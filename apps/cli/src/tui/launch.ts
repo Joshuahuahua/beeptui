@@ -19,7 +19,7 @@ import { demoScenario, runDemoScenario } from '@/tui/demo-scenarios.ts'
 import type { Gateway } from '@/tui/runtime.ts'
 import { createStore } from '@/state/store.ts'
 import { initialState } from '@/state/types.ts'
-import { selectSendTarget, selectTotalUnread } from '@/state/selectors.ts'
+import { selectSelectedMessage, selectSendTarget, selectTotalUnread } from '@/state/selectors.ts'
 import { createStatusWriter } from '@/tui/terminal-status.ts'
 import { attachPersistence, openUiStore } from '@/store/index.ts'
 import { startWatch, type WatchHandle } from '@/beeper/watch.ts'
@@ -47,11 +47,15 @@ import {
 } from '@/tui/runtime.ts'
 import { readClipboardText, writeClipboardText, type PasteResult } from '@/tui/clipboard-text.ts'
 import { openFile, openUrl, runNotifier, saveToDownloads } from '@/tui/os-open.ts'
+import { GifAnimator } from '@/tui/gif-animator.ts'
+import { extractFrames } from '@/tui/gif-frames.ts'
+import { viewerGeometry } from '@/tui/components/ImageViewer.tsx'
 import { createPosterSource, extractPoster } from '@/tui/video-poster.ts'
 import { toLocalPath } from '@/tui/os-open.ts'
 import { createVideoPlayer, isPlaying } from '@/tui/video-play.ts'
 import { buildNotifyArgs, shouldNotify } from '@/tui/notify.ts'
-import { setReadReceiptGlyph } from '@/state/message-format.ts'
+import { isGifAttachment, setReadReceiptGlyph } from '@/state/message-format.ts'
+import { firstPreviewAttachment } from '@/state/reactions.ts'
 import { applyKeymapOverrides, KEYMAP } from '@/tui/keymap.ts'
 
 /**
@@ -171,6 +175,34 @@ export async function launch(
       inUse: isPlaying,
     }),
   })
+
+  // The viewer's GIF animates by replaying frames under its image id (see gif-animator.ts).
+  const animator = new GifAnimator({
+    download: (id) => gateway.downloadAttachment(id),
+    frames: extractFrames,
+    run: workerRunner,
+    kitty,
+    shown: (t) => {
+      const entry = previewCache.get(t.attachmentId, t.cols, t.rows, true, false)
+      return entry.status === 'ready' && entry.kitty !== undefined ? { id: entry.kitty.id } : null
+    },
+  })
+  const syncAnimation = () => {
+    const r = rendererRef
+    const state = store.getState()
+    const shown =
+      r !== null && state.overlay === 'imageViewer'
+        ? firstPreviewAttachment(selectSelectedMessage(state))
+        : null
+    if (r === null || shown === null || !isGifAttachment(shown) || !kitty.enabled) {
+      animator.sync(null)
+      return
+    }
+    const { blockCols, blockRows } = viewerGeometry(r.terminalWidth, r.terminalHeight)
+    animator.sync({ attachmentId: shown.id, cols: blockCols, rows: blockRows })
+  }
+  store.subscribe(syncAnimation)
+  previewCache.subscribe(syncAnimation)
 
   let watch: WatchHandle | null = null
   // Every exit path (q, Ctrl+C, SIGINT/SIGTERM) ends in `renderer.destroy()`, which then runs

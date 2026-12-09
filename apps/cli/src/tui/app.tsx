@@ -21,7 +21,7 @@ import {
   QUICK_REACTIONS,
   SETTINGS_ITEMS,
 } from '@/state/reactions.ts'
-import { isGifAttachment, isImageAttachment, isVideoAttachment } from '@/state/message-format.ts'
+import { isImageAttachment, isVideoAttachment } from '@/state/message-format.ts'
 import { RAIL_ARCHIVED_ID, RAIL_SETTINGS_ID } from '@/state/types.ts'
 import { edgeSelection, moveSelection } from '@/tui/navigation.ts'
 import { helpGroups, KEYMAP, resolveCommand, resolveKey, type Binding } from '@/tui/keymap.ts'
@@ -765,11 +765,7 @@ export function App({
         break
       case 'view-image':
         // `v` pops the selected message's image up enlarged in the middle of the screen.
-        const previewable = firstPreviewAttachment(selectSelectedMessage(s))
-        if (previewable !== null && isGifAttachment(previewable) && onPlayVideo !== undefined) {
-          // A GIF animates: play it looped in mpv rather than showing one frame.
-          onPlayVideo()
-        } else if (previewable !== null) {
+        if (firstPreviewAttachment(selectSelectedMessage(s)) !== null) {
           store.dispatch({ type: 'overlay/opened', overlay: 'imageViewer' })
         } else {
           // A link straight to a video plays on request (mpv streams it); nothing is fetched

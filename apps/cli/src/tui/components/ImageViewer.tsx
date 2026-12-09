@@ -16,6 +16,13 @@ export interface ImageViewerProps {
 const MARGIN_COLS = 4
 const MARGIN_ROWS = 2
 
+/** The popup's size and the image block inside it (border takes 2, the footer line 1). */
+export function viewerGeometry(width: number, height: number) {
+  const boxWidth = Math.max(20, width - MARGIN_COLS * 2)
+  const boxHeight = Math.max(8, height - MARGIN_ROWS * 2)
+  return { boxWidth, boxHeight, blockCols: boxWidth - 2, blockRows: boxHeight - 3 }
+}
+
 /**
  * The enlarged-image popup (`v` on a message with an image): a bordered box centered
  * over the panes, holding the image scaled to fit it.
@@ -31,11 +38,7 @@ export function ImageViewer({ attachmentId, fileName, video = false, cache }: Im
     (onChange) => cache?.subscribe(onChange) ?? (() => {}),
     () => cache?.version ?? 0
   )
-  const boxWidth = Math.max(20, width - MARGIN_COLS * 2)
-  const boxHeight = Math.max(8, height - MARGIN_ROWS * 2)
-  // Inside the border (2) and the footer line (1).
-  const blockCols = boxWidth - 2
-  const blockRows = boxHeight - 3
+  const { boxWidth, boxHeight, blockCols, blockRows } = viewerGeometry(width, height)
   const entry = cache?.get(attachmentId, blockCols, blockRows, true, video) ?? null
   const bg = theme.menuBg
 

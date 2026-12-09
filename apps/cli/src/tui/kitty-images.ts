@@ -84,6 +84,19 @@ export class KittyImages {
     return id
   }
 
+  /** Build the escapes that replace image `id`'s pixels, to be sent later (animation frames). */
+  prepareFrame(
+    id: number,
+    image: { rgba: Uint8Array; width: number; height: number; cols: number; rows: number }
+  ): string {
+    return buildTransmit({ id, ...image }, (raw) => deflateSync(raw))
+  }
+
+  /** Send escapes built by `prepareFrame`. */
+  sendPrepared(data: string): void {
+    this.#send(data)
+  }
+
   release(id: number): void {
     if (!this.#live.delete(id)) return
     this.#send(buildDelete(id))
