@@ -4,7 +4,7 @@ import type {
   MessageSearchPage,
 } from '@/beeper/client.ts'
 import { isLinkedAttachment, isVideoLink } from '@/state/links.ts'
-import { formatSize } from '@/state/message-format.ts'
+import { formatSize, isGifAttachment } from '@/state/message-format.ts'
 import { PlaybackError } from '@/tui/video-play.ts'
 import { BeeperError, normalizeError } from '@/beeper/errors.ts'
 import type {
@@ -584,7 +584,7 @@ export async function openAttachment(
   }
 }
 
-export type VideoPlayerFn = (localPath: string) => Promise<void>
+export type VideoPlayerFn = (localPath: string, options?: { loop?: boolean }) => Promise<void>
 
 /**
  * Download the selected message's video and play it in the terminal.
@@ -611,7 +611,7 @@ export async function playVideo(
   const showWaiting = () =>
     dispatch({
       type: 'notice/shown',
-      message: `Downloading video${size}… ${Math.round((Date.now() - started) / 1000)}s`,
+      message: `Downloading ${isGifAttachment(picked.attachment) ? 'GIF' : 'video'}${size}… ${Math.round((Date.now() - started) / 1000)}s`,
     })
   showWaiting()
   const ticker = setInterval(showWaiting, 1000)
@@ -619,7 +619,7 @@ export async function playVideo(
     const { localPath } = await gateway.downloadAttachment(picked.attachment.id)
     clearInterval(ticker)
     dispatch({ type: 'notice/cleared' })
-    await player(localPath)
+    await player(localPath, { loop: isGifAttachment(picked.attachment) })
   } catch (err) {
     clearInterval(ticker)
     // A playback error carries its own plain-language reason (no path in it).

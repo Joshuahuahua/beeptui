@@ -132,3 +132,10 @@ describe('createApcWrapper', () => {
     expect(wrap(`_Gx\x1b\\b`)).toBe(`${tag(apc)}b`)
   })
 })
+
+describe('looping', () => {
+  test('a GIF loops until the user quits; a video does not', () => {
+    expect(mpvArgs('/tmp/a.gif', {}, null, true)).toContain('--loop-file=inf')
+    expect(mpvArgs('/tmp/a.mov', {})).not.toContain('--loop-file=inf')
+  })
+})

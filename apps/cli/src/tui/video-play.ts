@@ -31,7 +31,8 @@ export interface TerminalGeometry {
 export function mpvArgs(
   source: string,
   env: Record<string, string | undefined> = process.env,
-  tmuxKitty: TerminalGeometry | null = null
+  tmuxKitty: TerminalGeometry | null = null,
+  loop = false
 ): string[] {
   let output: string[]
   if (env.STY !== undefined) output = ['--vo=tct']
@@ -49,6 +50,7 @@ export function mpvArgs(
   } else output = ['--vo=tct']
   return [
     ...output,
+    ...(loop ? ['--loop-file=inf'] : []),
     '--really-quiet',
     '--no-config',
     // mpv would otherwise hand web links to yt-dlp, which fetches pages and runs extractors.
@@ -111,7 +113,8 @@ export function findMpv(): string | null {
   return Bun.which('mpv')
 }
 
-export type VideoPlayer = (localPath: string) => Promise<void>
+/** `loop` repeats until the user quits (GIFs). */
+export type VideoPlayer = (localPath: string, options?: { loop?: boolean }) => Promise<void>
 
 /** Why a playback attempt could not happen or did not finish. */
 export class PlaybackError extends Error {}
@@ -131,7 +134,7 @@ export function createVideoPlayer(
     write?: (data: Uint8Array) => void
   } = {}
 ): VideoPlayer {
-  return async (localPath) => {
+  return async (localPath, playOptions = {}) => {
     const mpv = which()
     if (mpv === null) throw new PlaybackError('mpv is not installed (press o to open it instead)')
     const remote = isRemoteSource(localPath)
@@ -145,7 +148,7 @@ export function createVideoPlayer(
       const env = options.env ?? process.env
       const geometry = env.TMUX !== undefined ? (options.tmuxKitty?.() ?? null) : null
       const wrapped = env.TMUX !== undefined && geometry !== null
-      const child = Bun.spawn([mpv, ...mpvArgs(path, env, geometry)], {
+      const child = Bun.spawn([mpv, ...mpvArgs(path, env, geometry, playOptions.loop === true)], {
         stdin: 'inherit',
         stdout: wrapped ? 'pipe' : 'inherit',
         stderr: 'ignore',

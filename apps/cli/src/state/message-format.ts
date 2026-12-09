@@ -21,6 +21,14 @@ export function isVideoAttachment(attachment: AttachmentSummary): boolean {
   return attachment.kind === 'video' || (attachment.mimeType?.startsWith('video/') ?? false)
 }
 
+/** An animated GIF: the preview shows one frame, so `v` plays it instead. */
+export function isGifAttachment(attachment: AttachmentSummary): boolean {
+  return (
+    attachment.mimeType === 'image/gif' ||
+    (attachment.fileName?.toLowerCase().endsWith('.gif') ?? false)
+  )
+}
+
 /** Compact human-readable byte size (e.g. `20 KB`, `1.4 MB`). */
 export function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
