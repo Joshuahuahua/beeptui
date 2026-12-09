@@ -60,6 +60,8 @@ interface PreviewIo {
   /** Downloads a video, takes one frame as PNG bytes, and cleans up the download; null when it
    *  cannot. Without it, videos stay a text placeholder. */
   poster?: (attachmentId: string) => Promise<Uint8Array | null>
+  /** Turns a file the decoder can't read (GIF, WebP, ...) into one PNG frame, or null. */
+  convert?: (localPath: string) => Promise<Uint8Array | null>
 }
 
 /** One unit of queued work, cancellable at any stage. */
@@ -89,13 +91,21 @@ function failureReason(err: unknown): string {
   return 'the download or read failed'
 }
 
+/** PNG or JPEG: the two formats the decode worker reads. */
+function isDecodable(b: Uint8Array): boolean {
+  const png = b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47
+  const jpeg = b[0] === 0xff && b[1] === 0xd8
+  return png || jpeg
+}
+
 const DEFAULT_CONCURRENCY = 2
 const DEFAULT_CAPACITY = 64
 const DEFAULT_MAX_FILE_BYTES = 25 * 1024 * 1024
 
 export class ImagePreviewCache {
-  #io: Required<Omit<PreviewIo, 'kitty' | 'poster'>>
+  #io: Required<Omit<PreviewIo, 'kitty' | 'poster' | 'convert'>>
   #poster: ((attachmentId: string) => Promise<Uint8Array | null>) | null
+  #convert: ((localPath: string) => Promise<Uint8Array | null>) | null
   /** Jobs by entry key while loading, so a priority entry can be cancelled. */
   #jobs = new Map<string, Job>()
   #priority = new Set<string>()
@@ -111,6 +121,7 @@ export class ImagePreviewCache {
   constructor(io: PreviewIo) {
     this.#kitty = io.kitty ?? null
     this.#poster = io.poster ?? null
+    this.#convert = io.convert ?? null
     this.#io = {
       download: io.download,
       // The adapter hands back whatever Beeper reports — a plain path in
@@ -222,6 +233,13 @@ export class ImagePreviewCache {
         if (job.cancelled) return { status: 'failed' }
         bytes = await this.#io.readFile(localPath)
         if (bytes.byteLength > this.#io.maxFileBytes) return { status: 'failed' }
+        if (!isDecodable(bytes)) {
+          // A GIF or WebP: show its first frame, taken by ffmpeg.
+          const frame = this.#convert === null ? null : await this.#convert(localPath)
+          if (frame === null)
+            return { status: 'failed', reason: 'this image format is not supported' }
+          bytes = frame
+        }
       }
       if (job.cancelled) return { status: 'failed' }
       const kitty = this.#kitty

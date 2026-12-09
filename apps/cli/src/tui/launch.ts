@@ -47,7 +47,8 @@ import {
 } from '@/tui/runtime.ts'
 import { readClipboardText, writeClipboardText, type PasteResult } from '@/tui/clipboard-text.ts'
 import { openFile, openUrl, runNotifier, saveToDownloads } from '@/tui/os-open.ts'
-import { createPosterSource } from '@/tui/video-poster.ts'
+import { createPosterSource, extractPoster } from '@/tui/video-poster.ts'
+import { toLocalPath } from '@/tui/os-open.ts'
 import { createVideoPlayer, isPlaying } from '@/tui/video-play.ts'
 import { buildNotifyArgs, shouldNotify } from '@/tui/notify.ts'
 import { setReadReceiptGlyph } from '@/state/message-format.ts'
@@ -164,6 +165,7 @@ export async function launch(
     download: (id) => gateway.downloadAttachment(id),
     run: workerRunner,
     kitty,
+    convert: (path) => extractPoster(toLocalPath(path)),
     poster: createPosterSource({
       download: (id) => gateway.downloadAttachment(id),
       inUse: isPlaying,

@@ -78,6 +78,27 @@ describe('ImagePreviewCache', () => {
     expect(cache.get('a', 20, 8).status).toBe('failed')
   })
 
+  test('a GIF is converted to a frame first; without a converter it fails with a reason', async () => {
+    const gif = new TextEncoder().encode('GIF89a-not-really')
+    const make = (convert?: (p: string) => Promise<Uint8Array | null>) =>
+      new ImagePreviewCache({
+        download: async () => ({ localPath: '/synthetic/g' }),
+        readFile: async () => gif,
+        ...(convert !== undefined ? { convert } : {}),
+      })
+    const withConvert = make(async () => pngBytes(40, 40))
+    const done = settled(withConvert)
+    withConvert.get('g', 20, 8)
+    await done
+    expect(withConvert.get('g', 20, 8).status).toBe('ready')
+
+    const without = make()
+    const done2 = settled(without)
+    without.get('g', 20, 8)
+    await done2
+    expect(without.get('g', 20, 8)).toMatchObject({ status: 'failed', reason: expect.any(String) })
+  })
+
   test('an oversized file is refused before decode', async () => {
     const cache = cacheWith({ bytes: pngBytes(40, 40), maxFileBytes: 10 })
     const done = settled(cache)
