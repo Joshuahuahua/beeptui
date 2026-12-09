@@ -213,7 +213,7 @@ export const MESSAGE_SELECT_HELP: ReadonlyArray<{ display: string; description: 
   { display: 'r', description: 'React to the selected message' },
   { display: 'e', description: 'Edit your own message' },
   { display: 'y', description: 'Yank (copy) the message text' },
-  { display: 'o', description: 'Open its attachment' },
+  { display: 'o', description: 'Open its attachment or link (picker if several)' },
   { display: 's', description: 'Save its attachment to Downloads' },
   { display: 'h / l · ← / →', description: 'Emoji: move · / search' },
 ]

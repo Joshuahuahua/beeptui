@@ -575,6 +575,19 @@ export async function openAttachment(
   }
 }
 
+export type UrlOpener = (url: string) => Promise<void>
+
+/** Open a link from a message in the browser. The notice never includes the URL (invariant 6). */
+export async function openLink(dispatch: Dispatch, url: string, opener: UrlOpener): Promise<void> {
+  try {
+    await opener(url)
+    dispatch({ type: 'notice/shown', message: 'Opened link in browser.' })
+  } catch (err) {
+    const error = normalizeError(err)
+    dispatch({ type: 'notice/shown', message: `Couldn't open link — ${error.message}` })
+  }
+}
+
 /**
  * Download the selected message's first attachment and copy it to Downloads.
  * Same honesty guarantees as `openAttachment`; the success notice names the

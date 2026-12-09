@@ -3,7 +3,7 @@ import { EventEmitter } from 'node:events'
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { openFile, saveToDownloads, type Spawner } from '@/tui/os-open.ts'
+import { openFile, openUrl, saveToDownloads, type Spawner } from '@/tui/os-open.ts'
 
 /** A fake spawner whose child immediately emits `spawn` or `error`. */
 function fakeSpawner(outcome: 'spawn' | 'error'): { spawner: Spawner; calls: string[][] } {
@@ -123,5 +123,24 @@ describe('openFile type hints', () => {
     const { spawner, calls } = fakeSpawner('spawn')
     await openFile(blob, { mimeType: 'application/x-unknown' }, spawner)
     expect(calls[0]?.[1]).toBe(blob)
+  })
+})
+
+describe('openUrl', () => {
+  test('passes an http(s) url as one argument to the opener', async () => {
+    const { spawner, calls } = fakeSpawner('spawn')
+    await openUrl('https://a.example/x?y=1', spawner)
+    expect(calls[0]?.slice(1)).toEqual(['https://a.example/x?y=1'])
+  })
+
+  test('refuses other schemes', async () => {
+    const { spawner, calls } = fakeSpawner('spawn')
+    await expect(openUrl('file:///etc/passwd', spawner)).rejects.toThrow()
+    expect(calls).toEqual([])
+  })
+
+  test('rejects when the opener fails to launch', async () => {
+    const { spawner } = fakeSpawner('error')
+    await expect(openUrl('https://a.example', spawner)).rejects.toThrow()
   })
 })

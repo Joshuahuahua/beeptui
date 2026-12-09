@@ -178,6 +178,7 @@ async function harness(height = 24) {
       void openAttachment(gateway, store.dispatch, store.getState, async (p) => {
         opened.push(p)
       }),
+    onOpenLink: () => {},
     onSaveAttachment: () =>
       void saveAttachment(gateway, store.dispatch, store.getState, async (_p, name) => {
         saved.push(name)

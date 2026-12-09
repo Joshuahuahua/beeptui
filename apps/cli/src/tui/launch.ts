@@ -32,6 +32,7 @@ import {
   muteChat,
   sendReaction,
   openAttachment,
+  openLink,
   openChat,
   refreshChats,
   resyncAfterReconnect,
@@ -43,7 +44,7 @@ import {
   watchStatusToConnection,
 } from '@/tui/runtime.ts'
 import { readClipboardText, writeClipboardText, type PasteResult } from '@/tui/clipboard-text.ts'
-import { openFile, runNotifier, saveToDownloads } from '@/tui/os-open.ts'
+import { openFile, openUrl, runNotifier, saveToDownloads } from '@/tui/os-open.ts'
 import { buildNotifyArgs, shouldNotify } from '@/tui/notify.ts'
 import { setReadReceiptGlyph } from '@/state/message-format.ts'
 import { applyKeymapOverrides, KEYMAP } from '@/tui/keymap.ts'
@@ -262,6 +263,9 @@ export async function launch(
   const onOpenAttachment = () => {
     void openAttachment(gateway, store.dispatch, store.getState, openFile)
   }
+  const onOpenLink = (url: string) => {
+    void openLink(store.dispatch, url, openUrl)
+  }
   const onSaveAttachment = () => {
     void saveAttachment(gateway, store.dispatch, store.getState, saveToDownloads)
   }
@@ -298,6 +302,7 @@ export async function launch(
       onArchiveChat,
       onMuteChat,
       onOpenAttachment,
+      onOpenLink,
       onSaveAttachment,
       onReact,
       onEditMessage,

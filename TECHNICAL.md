@@ -392,6 +392,9 @@ The viewer popup (`v`) asks the cache with `priority` (front of the queue); clos
 The download itself is not abortable; its result is discarded.
 Opening attachments copies extension-less blobs to a typed temp name first.
 
+Links in a message (`src/state/links.ts`, http/https only, HTML hrefs included) open from `o` when the message has no attachment.
+One link opens in the default browser via `openUrl` (`os-open.ts`); several show the `linkMenu` picker.
+
 ### Yank and notifications
 
 `y` on a message copies its plain text via `tui/clipboard-text.ts` (text goes over stdin, never

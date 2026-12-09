@@ -109,6 +109,7 @@ async function main(): Promise<void> {
       onArchiveChat: noop,
       onMuteChat: noop,
       onOpenAttachment: noop,
+      onOpenLink: noop,
       onSaveAttachment: noop,
       onReact: noop,
     })

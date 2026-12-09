@@ -28,6 +28,8 @@ import { searchChats } from '@/tui/fuzzy.ts'
 import type { Store } from '@/state/store.ts'
 import { InboxPane, networkColor, type NetworkColors } from '@/tui/components/InboxPane.tsx'
 import { NetworkRail } from '@/tui/components/NetworkRail.tsx'
+import { LinkMenu } from '@/tui/components/LinkMenu.tsx'
+import { messageLinks } from '@/state/links.ts'
 import { MuteMenu } from '@/tui/components/MuteMenu.tsx'
 import { muteOptionsFor, type MuteOption } from '@/state/mute.ts'
 import { SettingsMenu } from '@/tui/components/SettingsMenu.tsx'
@@ -78,6 +80,8 @@ export interface AppProps {
   onMuteChat: (chatId: string, option: MuteOption) => void
   /** Open the selected message's attachment in the OS viewer. */
   onOpenAttachment: () => void
+  /** Open a link from a message in the default browser. */
+  onOpenLink: (url: string) => void
   /** Save the selected message's attachment to Downloads. */
   onSaveAttachment: () => void
   /** Add a reaction to a message (explicit user pick, capability-gated). */
@@ -117,6 +121,7 @@ export function App({
   onArchiveChat,
   onMuteChat,
   onOpenAttachment,
+  onOpenLink,
   onSaveAttachment,
   onReact,
   onEditMessage,
@@ -339,6 +344,22 @@ export function App({
         const option = muteOptionsFor(chat?.isMuted === true)[s.muteCursor]
         store.dispatch({ type: 'overlay/closed' })
         if (chat !== undefined && option !== undefined) onMuteChat(chat.id, option)
+      }
+      return
+    }
+
+    if (s.overlay === 'linkMenu') {
+      const links = messageLinks(selectSelectedMessage(s))
+      if (key.name === 'escape' || key.sequence === 'q') {
+        store.dispatch({ type: 'overlay/closed' })
+      } else if (key.name === 'up' || key.sequence === 'k') {
+        store.dispatch({ type: 'linkMenu/moved', delta: -1 })
+      } else if (key.name === 'down' || key.sequence === 'j') {
+        store.dispatch({ type: 'linkMenu/moved', delta: 1 })
+      } else if (key.name === 'return' || key.name === 'enter') {
+        const url = links[s.linkCursor]
+        store.dispatch({ type: 'overlay/closed' })
+        if (url !== undefined) onOpenLink(url)
       }
       return
     }
@@ -693,7 +714,16 @@ export function App({
         return
       }
       if (key.sequence === 'o') {
-        onOpenAttachment()
+        // An attachment wins; otherwise a lone link opens straight away and several get a picker.
+        const target = selectSelectedMessage(s)
+        const links = (target?.attachments?.length ?? 0) > 0 ? [] : messageLinks(target)
+        if (links.length === 1 && links[0] !== undefined) {
+          onOpenLink(links[0])
+        } else if (links.length > 1) {
+          store.dispatch({ type: 'overlay/opened', overlay: 'linkMenu' })
+        } else {
+          onOpenAttachment()
+        }
         return
       }
       if (key.sequence === 's') {
@@ -926,6 +956,25 @@ export function App({
           refreshing={state.refreshing}
           keyHint={keyHint}
         />
+        {state.overlay === 'linkMenu' ? (
+          <box
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: '100%',
+              height: '100%',
+              zIndex: 40,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <LinkMenu
+              links={messageLinks(selectSelectedMessage(state))}
+              cursor={state.linkCursor}
+            />
+          </box>
+        ) : null}
         {viewedImage !== null ? (
           <ImageViewer
             attachmentId={viewedImage.id}

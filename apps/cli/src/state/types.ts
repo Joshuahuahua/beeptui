@@ -60,6 +60,8 @@ export type Overlay =
   | 'themePicker'
   /** The mute-duration menu for the selected chat (`m` in the chat list). */
   | 'muteMenu'
+  /** The link picker for a message with several links (`o`). */
+  | 'linkMenu'
 
 /** One message-search hit, enriched with the chat context the palette renders. */
 export interface MessageSearchHit {
@@ -189,6 +191,8 @@ export interface AppState {
   themeCursor: number
   /** Cursor into the mute menu (while that overlay is open). */
   muteCursor: number
+  /** Cursor into the link picker (while that overlay is open). */
+  linkCursor: number
   /** Chats on a timed mute -> epoch ms when it lapses. Absent = not on a timer. */
   muteUntil: Record<string, number>
   /** True when messages arrived in the active chat while scrolled up. */
@@ -256,6 +260,7 @@ export const initialState: AppState = {
   settingsCursor: 0,
   themeCursor: 0,
   muteCursor: 0,
+  linkCursor: 0,
   muteUntil: {},
   newMessagesBelow: false,
   olderPagePending: null,
@@ -321,6 +326,7 @@ export type AppEvent =
   | { type: 'actionMenu/moved'; delta: number }
   /** Move the mute-menu cursor. */
   | { type: 'muteMenu/moved'; delta: number }
+  | { type: 'linkMenu/moved'; delta: number }
   /** Record (or, with null, clear) when a chat's timed mute lapses. */
   | { type: 'mute/expirySet'; chatId: string; until: number | null }
   /** Move the Settings-flyout cursor. */

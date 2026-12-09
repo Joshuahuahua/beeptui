@@ -1,4 +1,5 @@
 import type { Account, ChatSummary, MessageSummary } from '@/beeper/types.ts'
+import { messageLinks } from '@/state/links.ts'
 import {
   initialMessageSearch,
   MAX_MESSAGES_PER_CHAT,
@@ -693,6 +694,7 @@ export function reduce(state: AppState, event: AppEvent): AppState {
         settingsCursor: 0,
         themeCursor: 0,
         muteCursor: 0,
+        linkCursor: 0,
       }
 
     case 'overlay/closed':
@@ -712,6 +714,14 @@ export function reduce(state: AppState, event: AppEvent): AppState {
       const chat = state.selectedChatId === null ? undefined : state.chats[state.selectedChatId]
       const max = muteOptionsFor(chat?.isMuted === true).length - 1
       return { ...state, muteCursor: Math.min(max, Math.max(0, state.muteCursor + event.delta)) }
+    }
+
+    case 'linkMenu/moved': {
+      const max = messageLinks(selectSelectedMessage(state)).length - 1
+      return {
+        ...state,
+        linkCursor: Math.min(Math.max(0, max), Math.max(0, state.linkCursor + event.delta)),
+      }
     }
 
     case 'mute/expirySet': {

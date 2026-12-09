@@ -98,6 +98,22 @@ export async function openFile(
   })
 }
 
+/** Open an http(s) link in the default browser (`open` on macOS, `xdg-open` elsewhere).
+ *  Anything but http/https is refused so a message can't hand the OS another handler.
+ *  The URL goes as a single process argument, never through a shell or a log line. */
+export async function openUrl(url: string, spawner: Spawner = defaultSpawner): Promise<void> {
+  if (!/^https?:\/\//i.test(url)) throw new Error('Only http and https links can be opened')
+  const command = platform() === 'darwin' ? 'open' : 'xdg-open'
+  await new Promise<void>((resolve, reject) => {
+    const child = spawner(command, [url])
+    child.on('error', reject)
+    child.on('spawn', () => {
+      child.unref()
+      resolve()
+    })
+  })
+}
+
 /** Run a notification command detached. Args are a fixed array — the configured
  *  command + a redacted summary — passed with no shell, so nothing is
  *  interpolated. Best-effort: a spawn error is swallowed (a missing notifier

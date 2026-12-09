@@ -59,6 +59,7 @@ async function renderApp(store: Store, over: Partial<AppProps> = {}, height = 24
     onArchiveChat: noop,
     onMuteChat: noop,
     onOpenAttachment: noop,
+    onOpenLink: noop,
     onSaveAttachment: noop,
     onReact: noop,
     ...over,
@@ -159,6 +160,68 @@ describe('App shell', () => {
     await mockInput.pressKey('RETURN')
     expect(opens).toBe(1)
     expect(store.getState().overlay).toBe('none')
+  })
+
+  describe('o on a message with links', () => {
+    async function linkApp(text: string) {
+      const store = seededStore()
+      store.dispatch({ type: 'chat/selected', chatId: 'c1' })
+      store.dispatch({ type: 'focus/changed', focus: 'conversation' })
+      store.dispatch({
+        type: 'messages/loaded',
+        chatId: 'c1',
+        page: 'initial',
+        messages: [
+          {
+            id: 'm1',
+            chatId: 'c1',
+            accountId: 'a',
+            senderId: 'g',
+            senderName: 'Grace',
+            timestamp: '2026-07-30T09:05:00.000Z',
+            sortKey: '1',
+            isSender: false,
+            isUnread: false,
+            text,
+          },
+        ],
+        hasMoreOlder: false,
+      })
+      const opened: string[] = []
+      const app = await renderApp(store, { onOpenLink: (url: string) => opened.push(url) })
+      await app.renderOnce()
+      return { store, opened, ...app }
+    }
+
+    test('a single link opens straight away', async () => {
+      const { store, opened, mockInput } = await linkApp('docs at https://a.example/x.')
+      await mockInput.pressKey('o')
+      expect(opened).toEqual(['https://a.example/x'])
+      expect(store.getState().overlay).toBe('none')
+    })
+
+    test('several links show a picker and open the chosen one', async () => {
+      const { store, opened, renderOnce, captureCharFrame, mockInput } = await linkApp(
+        'https://a.example/one and https://b.example/two'
+      )
+      await mockInput.pressKey('o')
+      expect(store.getState().overlay).toBe('linkMenu')
+      await renderOnce()
+      expect(captureCharFrame()).toContain('https://b.example/two')
+      await mockInput.pressKey('ARROW_DOWN')
+      await mockInput.pressKey('RETURN')
+      expect(opened).toEqual(['https://b.example/two'])
+      expect(store.getState().overlay).toBe('none')
+    })
+
+    test('Esc closes the picker without opening anything', async () => {
+      const { store, opened, mockInput } = await linkApp('https://a.example and https://b.example')
+      await mockInput.pressKey('o')
+      await mockInput.pressKey('ESCAPE')
+      await new Promise((r) => setTimeout(r, 50))
+      expect(store.getState().overlay).toBe('none')
+      expect(opened).toEqual([])
+    })
   })
 
   test('t cycles the theme through the registry and names it in the status bar', async () => {
