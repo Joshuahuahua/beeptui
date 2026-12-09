@@ -1,3 +1,4 @@
+import { appendFileSync } from 'node:fs'
 import { deflateSync } from 'node:zlib'
 import {
   buildDelete,
@@ -70,6 +71,15 @@ export class KittyImages {
     const id = this.#nextId
     this.#nextId += 1
     this.#live.add(id)
+    // TEMP DEBUG (remove): geometry only, no content.
+    if (process.env.BEEPTUI_IMG_DEBUG !== undefined) {
+      const m = this.#opts.metrics()
+      appendFileSync(
+        process.env.BEEPTUI_IMG_DEBUG,
+        `transmit id=${id} px=${image.width}x${image.height} cells=${image.cols}x${image.rows} ` +
+          `metrics=${JSON.stringify(m)} cell=${JSON.stringify(this.cellPixels())}\n`
+      )
+    }
     this.#send(buildTransmit({ id, ...image }, (raw) => deflateSync(raw)))
     return id
   }
