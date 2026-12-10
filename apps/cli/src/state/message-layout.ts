@@ -22,6 +22,7 @@ import {
   readReceiptMarker,
 } from '@/state/message-format.ts'
 import {
+  CUSTOM_EMOJI_FALLBACK,
   hasHtml,
   htmlToStyledLines,
   type StyledLine,
@@ -114,6 +115,7 @@ interface Atom {
   italic: boolean
   underline: boolean
   link: boolean
+  emoji?: { url: string; name: string }
 }
 
 function toAtoms(runs: readonly StyledRun[]): Atom[] {
@@ -126,6 +128,7 @@ function toAtoms(runs: readonly StyledRun[]): Atom[] {
         italic: run.italic === true,
         underline: run.underline === true,
         link: run.link === true,
+        ...(run.emoji !== undefined ? { emoji: run.emoji } : {}),
       })
     }
   }
@@ -143,7 +146,9 @@ function toRuns(atoms: readonly Atom[]): StyledRun[] {
       last.bold === atom.bold &&
       last.italic === atom.italic &&
       last.underline === atom.underline &&
-      last.link === atom.link
+      last.link === atom.link &&
+      last.emoji === undefined &&
+      atom.emoji === undefined
     const tail = runs[runs.length - 1]
     if (sameStyle && tail !== undefined) {
       tail.text += atom.g
@@ -154,6 +159,7 @@ function toRuns(atoms: readonly Atom[]): StyledRun[] {
         ...(atom.italic ? { italic: true } : {}),
         ...(atom.underline ? { underline: true } : {}),
         ...(atom.link ? { link: true } : {}),
+        ...(atom.emoji !== undefined ? { emoji: atom.emoji } : {}),
       })
     }
     last = atom
@@ -241,11 +247,21 @@ function bodyDecorations(message: MessageEntity, hasText: boolean): string {
   return out
 }
 
-/** The read-only reaction summary (`👍×2 🎉`), or ''. */
-function reactionSummary(message: MessageEntity): string {
-  return (message.reactions ?? [])
-    .map((r) => (r.count > 1 ? `${r.key}×${r.count}` : r.key))
-    .join(' ')
+/** The read-only reaction summary (`👍×2 🎉`) as runs, or []. A custom emoji with an image is an
+ *  emoji run (fallback glyph until the view has the image); its key is a URL, never shown. */
+function reactionRuns(message: MessageEntity): StyledRun[] {
+  const runs: StyledRun[] = []
+  for (const r of message.reactions ?? []) {
+    if (runs.length > 0) runs.push({ text: ' ' })
+    const count = r.count > 1 ? `×${r.count}` : ''
+    if (r.imgURL !== undefined) {
+      runs.push({ text: CUSTOM_EMOJI_FALLBACK, emoji: { url: r.imgURL, name: '' } })
+      if (count !== '') runs.push({ text: count })
+    } else {
+      runs.push({ text: `${r.key}${count}` })
+    }
+  }
+  return runs
 }
 
 /** Append text to the last of a run of styled lines, unstyled. */
@@ -361,9 +377,9 @@ export function layOutMessage(
     if (video) rows.push({ kind: 'body', runs: [{ text: '▶ video · v to play' }] })
   }
   // Reactions get their own row(s) under the message (and under any image block).
-  const reactions = reactionSummary(message)
+  const reactions = reactionRuns(message)
   if (reactions.length > 0) {
-    for (const wrapped of wrapAtoms(toAtoms([{ text: reactions }]), width)) {
+    for (const wrapped of wrapAtoms(toAtoms(reactions), width)) {
       rows.push({ kind: 'body', runs: toRuns(wrapped) })
     }
   }

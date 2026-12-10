@@ -92,6 +92,8 @@ export interface ReactionSummary {
   key: string
   count: number
   isEmoji: boolean
+  /** A custom emoji's image (`mxc://` URL); absent for Unicode and plain-key reactions. */
+  imgURL?: string
 }
 
 export interface MessageSummary {
@@ -215,7 +217,14 @@ function mapReactions(
   for (const r of reactions) {
     const existing = byKey.get(r.reactionKey)
     if (existing) existing.count += 1
-    else byKey.set(r.reactionKey, { key: r.reactionKey, count: 1, isEmoji: r.emoji ?? false })
+    else {
+      byKey.set(r.reactionKey, {
+        key: r.reactionKey,
+        count: 1,
+        isEmoji: r.emoji ?? false,
+        ...(r.emoji !== true && r.imgURL !== undefined ? { imgURL: r.imgURL } : {}),
+      })
+    }
   }
   return [...byKey.values()]
 }

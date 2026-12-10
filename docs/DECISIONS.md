@@ -425,3 +425,11 @@ lives in `CLAUDE.md`. If parallel agent sessions become the norm, revisit worktr
 **Why.** Invariant 7 forbids outbound requests except to Beeper, which rules out fetching posters from other hosts. Playing on request is the same as `o` opening a link in the browser: the user asks, an external program makes the request.
 
 **Consequences.** mpv runs with `--ytdl=no` so it never invokes yt-dlp. The URL is never shown in a notice. Revisit if invariant 7 is read as covering user-initiated external requests.
+
+### 2026-12-10 · Custom emojis are display-only, with a replacement-character fallback
+
+**Decision.** Custom emojis (Matrix `<img data-mx-emoticon>` in a message body, and reactions with an `imgURL`) render as one-cell images through the existing kitty placeholder pipeline. Where the image cannot be shown (still loading, failed, or a terminal without kitty images) the cell is U+FFFD. Sending custom emojis is not supported, and the picker offers none.
+
+**Why.** The API lists no emoji set for a server, and a reaction sent by name is silently dropped; only the `mxc://` URL works, which is too fragile to build a picker on. Showing what others sent is reliable.
+
+**Consequences.** Custom reactions are never shown as their `mxc://` key. Revisit sending if the API gains an emoji listing.

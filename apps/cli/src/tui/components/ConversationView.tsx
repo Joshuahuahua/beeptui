@@ -5,6 +5,8 @@ import type { Density, MessageEntity } from '@/state/types.ts'
 import type { StyledRun } from '@/state/message-html.ts'
 import { layOutMessages, totalRows, type LayoutRow } from '@/state/message-layout.ts'
 import type { ImagePreviewCache } from '@/tui/image-preview-cache.ts'
+import { imageIdColor, placeholderRow } from '@/tui/kitty-graphics.ts'
+import { RGBA } from '@opentui/core'
 import '@/tui/components/ImageSlice.tsx'
 import { networkColor, type NetworkColors } from '@/tui/components/InboxPane.tsx'
 import {
@@ -85,8 +87,22 @@ function rowStyle(
 
 /** Render one styled run as nested bold/italic/underline modifier spans — those
  *  set the real terminal attributes (a `style` bool on `<span>` does not). */
-function renderRun(run: StyledRun, key: number, linkColor?: string): ReactNode {
+function renderRun(
+  run: StyledRun,
+  key: number,
+  linkColor?: string,
+  cache: ImagePreviewCache | null = null
+): ReactNode {
   let node: ReactNode = run.text
+  if (run.emoji !== undefined && cache !== null) {
+    // A custom emoji is one cell of terminal-held pixels. While it loads, or when it cannot be
+    // shown (failed, or the terminal has no image support), the run's fallback glyph stays.
+    const entry = cache.get(run.emoji.url, 1, 1)
+    if (entry.status === 'ready' && entry.kitty !== undefined) {
+      const { r, g, b } = imageIdColor(entry.kitty.id)
+      node = <span style={{ fg: RGBA.fromInts(r, g, b, 255) }}>{placeholderRow(0, 1)}</span>
+    }
+  }
   if (run.link && linkColor !== undefined) node = <span style={{ fg: linkColor }}>{node}</span>
   if (run.underline) node = <u>{node}</u>
   if (run.italic) node = <i>{node}</i>
@@ -161,7 +177,7 @@ function RowContent({
   if (row.kind === 'body') {
     const body = (
       <text style={style}>
-        {row.runs.map((run, i) => renderRun(run, i, selected ? undefined : theme.accent))}
+        {row.runs.map((run, i) => renderRun(run, i, selected ? undefined : theme.accent, cache))}
       </text>
     )
     return row.indent ? <box style={{ marginLeft: row.indent }}>{body}</box> : body

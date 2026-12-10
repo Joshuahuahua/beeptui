@@ -20,7 +20,13 @@ export interface StyledRun {
   underline?: boolean
   /** A web link: rendered in the accent colour (set by `markLinkRuns`). */
   link?: boolean
+  /** A custom emoji image (Matrix `<img data-mx-emoticon>` or a custom reaction).
+   *  `text` is the fallback glyph; the view swaps in the image once it has loaded. */
+  emoji?: { url: string; name: string }
 }
+
+/** Shown where a custom emoji's image cannot be rendered (U+FFFD, the replacement character). */
+export const CUSTOM_EMOJI_FALLBACK = '\uFFFD'
 
 export interface StyledLine {
   runs: StyledRun[]
@@ -69,6 +75,23 @@ function parseTag(inner: string): ParsedTag | null {
   const m = /^\s*(\/?)\s*([a-zA-Z][a-zA-Z0-9]*)([\s\S]*?)\/?\s*$/.exec(inner)
   if (m === null) return null
   return { closing: m[1] === '/', name: m[2]!.toLowerCase(), attrs: m[3] ?? '' }
+}
+
+/** Read one attribute value from a tag's attribute text, or undefined. */
+function readAttr(attrs: string, name: string): string | undefined {
+  const m = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i').exec(attrs)
+  return m === null ? undefined : (m[1] ?? m[2])
+}
+
+/** A custom emoji `<img data-mx-emoticon src="mxc://...">`, or null for any other image. */
+function readEmoticon(attrs: string): { url: string; name: string } | null {
+  if (!/(?:^|\s)data-mx-emoticon(?:\s|=|$)/i.test(attrs)) return null
+  const url = readAttr(attrs, 'src')
+  if (url === undefined || !url.startsWith('mxc://')) return null
+  return {
+    url: decodeEntities(url),
+    name: decodeEntities(readAttr(attrs, 'alt') ?? readAttr(attrs, 'title') ?? ''),
+  }
 }
 
 /** Read `start="N"` (or `start=N`) from an `<ol>`'s attributes, default 1. */
@@ -143,6 +166,11 @@ export function htmlToStyledLines(input: string): StyledLine[] {
       case 'br':
         breakLine()
         break
+      case 'img': {
+        const emoticon = tag.closing ? null : readEmoticon(tag.attrs)
+        if (emoticon !== null) line.runs.push({ text: CUSTOM_EMOJI_FALLBACK, emoji: emoticon })
+        break
+      }
       case 'p':
       case 'div':
         // Block boundary: start a fresh line (avoid runaway empties later).
@@ -212,7 +240,11 @@ function trimRuns(runs: StyledRun[]): StyledRun[] {
  *  For search snippets, reply previews, and anywhere styling can't be shown. */
 export function htmlToPlainText(input: string): string {
   return htmlToStyledLines(input)
-    .map((l) => l.runs.map((r) => r.text).join(''))
+    .map((l) =>
+      l.runs
+        .map((r) => (r.emoji !== undefined && r.emoji.name !== '' ? r.emoji.name : r.text))
+        .join('')
+    )
     .join('\n')
 }
 

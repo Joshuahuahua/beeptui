@@ -149,3 +149,29 @@ describe('hasHtml covers the tags bridges actually send', () => {
     expect(hasHtml('email me <me@example.com>')).toBe(false)
   })
 })
+
+describe('custom emoji images', () => {
+  const MXC = 'mxc://example.test/emoji1'
+  const img = `<img data-mx-emoticon="" src="${MXC}" alt=":wave:" title=":wave:" height="32">`
+
+  test('an emoticon becomes a run carrying the image url and the fallback glyph', () => {
+    const [line] = htmlToStyledLines(`hi ${img} there`)
+    expect(line?.runs.map((r) => r.text)).toEqual(['hi ', '\uFFFD', ' there'])
+    expect(line?.runs[1]?.emoji).toEqual({ url: MXC, name: ':wave:' })
+  })
+
+  test('an emoticon alone is still a message', () => {
+    expect(htmlToStyledLines(img)[0]?.runs[0]?.emoji?.url).toBe(MXC)
+  })
+
+  test('plain-text output uses the emoji name', () => {
+    expect(htmlToPlainText(`a ${img} b`)).toBe('a :wave: b')
+  })
+
+  test('other images and non-mxc sources are not emoji', () => {
+    expect(htmlToStyledLines('<img src="mxc://example.test/x" alt="pic">')[0]?.runs).toEqual([])
+    expect(
+      htmlToStyledLines('<img data-mx-emoticon src="https://example.test/x.png">')[0]?.runs
+    ).toEqual([])
+  })
+})

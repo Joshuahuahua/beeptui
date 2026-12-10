@@ -446,3 +446,44 @@ describe('link-only attachments', () => {
     expect(rows.some((r) => r.kind === 'image')).toBe(false)
   })
 })
+
+describe('custom emoji reactions', () => {
+  test('a reaction with an image becomes an emoji run; the url key is never shown', () => {
+    const rows = layOutMessage(
+      message({
+        text: 'hi',
+        reactions: [
+          {
+            key: 'mxc://example.test/e1',
+            count: 2,
+            isEmoji: false,
+            imgURL: 'mxc://example.test/e1',
+          },
+          { key: '👍', count: 1, isEmoji: true },
+        ],
+      }),
+      40
+    ).rows
+    expect(bodyText(rows)).toEqual(['hi', '\uFFFD×2 👍'])
+    const reactionRow = rows.filter((r) => r.kind === 'body').at(-1)
+    const runs = reactionRow?.kind === 'body' ? reactionRow.runs : []
+    expect(runs[0]?.emoji?.url).toBe('mxc://example.test/e1')
+  })
+
+  test('a non-emoji reaction without an image still shows its key', () => {
+    const rows = layOutMessage(
+      message({ text: 'hi', reactions: [{ key: 'smiling-face', count: 1, isEmoji: false }] }),
+      40
+    ).rows
+    expect(bodyText(rows)).toEqual(['hi', 'smiling-face'])
+  })
+
+  test('inline emoticons in the body survive wrapping as emoji runs', () => {
+    const rows = layOutMessage(
+      message({ text: '<p>x <img data-mx-emoticon src="mxc://example.test/e2" alt=":a:"> y</p>' }),
+      40
+    ).rows
+    const runs = rows.flatMap((r) => (r.kind === 'body' ? r.runs : []))
+    expect(runs.some((r) => r.emoji?.url === 'mxc://example.test/e2')).toBe(true)
+  })
+})

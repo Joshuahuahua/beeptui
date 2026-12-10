@@ -418,6 +418,8 @@ argv) and shows a notice with the result.
 `shouldNotify` (`tui/notify.ts`) skips muted chats.
 The reaction picker's `/` opens an `emojiSearch` overlay (type, or paste an emoji). It searches a curated list first, then the full Unicode set from the bundled `emojibase-data` (no skin-tone variants).
 
+Custom emojis (message-body `<img data-mx-emoticon>` and reactions with an `imgURL`) are display-only: `StyledRun.emoji` carries the `mxc://` URL, `ConversationView.renderRun` swaps the U+FFFD fallback for a 1-cell kitty placeholder once `ImagePreviewCache` has the image, and sending custom emojis is not supported (see `docs/DECISIONS.md`).
+
 `v` on a message with an image opens the `imageViewer` overlay (`tui/components/ImageViewer.tsx`): a centered popup that asks the same `ImagePreviewCache` for a larger block (terminal size minus margins), so kitty and cell rendering both work.
 Esc, q, v or ⏎ close it.
 

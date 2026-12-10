@@ -147,6 +147,27 @@ describe('mapMessage', () => {
     expect(plain && 'reactions' in plain).toBe(false)
   })
 
+  test('keeps a custom emoji reaction image; Unicode reactions carry none', () => {
+    const base = messagesFixture[0]!
+    const mapped = mapMessage({
+      ...base,
+      reactions: [
+        {
+          id: 'r1',
+          participantID: 'p1',
+          reactionKey: 'mxc://example.test/e',
+          emoji: false,
+          imgURL: 'mxc://example.test/e',
+        },
+        { id: 'r2', participantID: 'p1', reactionKey: '🎉', emoji: true, imgURL: 'mxc://ignored' },
+      ],
+    })
+    expect(mapped.reactions).toEqual([
+      { key: 'mxc://example.test/e', count: 1, isEmoji: false, imgURL: 'mxc://example.test/e' },
+      { key: '🎉', count: 1, isEmoji: true },
+    ])
+  })
+
   test('collapses the seen read-receipt shape (bool / string / per-user map) to isSeen', () => {
     const base = messagesFixture[1]! // plain outgoing message
     expect(mapMessage({ ...base, seen: true }).isSeen).toBe(true)
