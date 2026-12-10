@@ -97,6 +97,7 @@ function gateway(over: Partial<Gateway> = {}): Gateway {
     searchMessages: async () => ({ messages: [], scopeHonored: true, capped: false }),
     setArchived: async () => {},
     setMuted: async () => {},
+    markRead: async () => {},
     addReaction: async () => {},
     editMessage: async () => {},
     downloadAttachment: async () => ({ localPath: '/cache/beeper/file.png' }),
@@ -236,6 +237,25 @@ describe('openChat', () => {
     expect(call).toBe(2)
     expect(state.unreadAnchor).toBe('m1')
     expect(state.selectedMessageId).toBe('m1')
+  })
+
+  test('marks an unread chat read and clears its local unread count', async () => {
+    const marked: string[] = []
+    let state = reduce(initialState, {
+      type: 'chats/loaded',
+      chats: [{ ...chats[0]!, unreadCount: 3 }],
+    })
+    const dispatch = (e: AppEvent): void => {
+      state = reduce(state, e)
+    }
+    await openChat(
+      gateway({ markRead: async (id) => void marked.push(id) }),
+      dispatch,
+      'c1',
+      () => state
+    )
+    expect(marked).toEqual(['c1'])
+    expect(state.chats['c1']?.unreadCount).toBe(0)
   })
 
   test('still selects + focuses even if the message load fails', async () => {

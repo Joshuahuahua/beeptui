@@ -136,6 +136,7 @@ function fakeGateway(): Gateway {
       capped: false,
     }),
     setMuted: async () => {},
+    markRead: async () => {},
     setArchived: async (id, archived) => {
       if (archived) archivedIds.add(id)
       else archivedIds.delete(id)

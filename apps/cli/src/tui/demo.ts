@@ -450,6 +450,7 @@ export function createDemoGateway(): Gateway {
     },
     setArchived: async () => {},
     setMuted: async () => {},
+    markRead: async () => {},
     addReaction: async () => {},
     editMessage: async () => {},
     downloadAttachment: async (id) => {

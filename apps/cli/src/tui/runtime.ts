@@ -49,6 +49,7 @@ export interface Gateway {
   searchMessages(query: string, options?: MessageSearchOptions): Promise<MessageSearchPage>
   setArchived(chatId: string, archived: boolean): Promise<void>
   setMuted(chatId: string, muted: boolean): Promise<void>
+  markRead(chatId: string): Promise<void>
   addReaction(chatId: string, messageId: string, reactionKey: string): Promise<void>
   editMessage(chatId: string, messageId: string, text: string): Promise<void>
   downloadAttachment(id: string): Promise<{ localPath: string }>
@@ -150,10 +151,35 @@ export async function openChat(
       hasMoreOlder: page.hasMore,
       olderCursor: page.cursor,
     })
-    if (getState !== undefined) await anchorFirstUnread(gateway, dispatch, getState, chatId)
+    if (getState !== undefined) {
+      await anchorFirstUnread(gateway, dispatch, getState, chatId)
+      await markChatRead(gateway, dispatch, getState, chatId)
+    }
   } catch (err) {
     const error = normalizeError(err)
     dispatch({ type: 'error/raised', kind: error.kind, message: error.message })
+  }
+}
+
+/** Mark an opened chat read in Beeper, then clear its local unread count so the inbox
+ *  dot goes away. Runs after the Unread divider is anchored (the divider survives).
+ *  A failure is silent: the chat just stays unread, which is honest. */
+async function markChatRead(
+  gateway: Gateway,
+  dispatch: Dispatch,
+  getState: () => AppState,
+  chatId: string
+): Promise<void> {
+  const chat = getState().chats[chatId]
+  if (chat === undefined || chat.unreadCount === 0) return
+  try {
+    await Promise.all((chat.mergedChatIds ?? [chatId]).map((id) => gateway.markRead(id)))
+    const current = getState().chats[chatId]
+    if (current !== undefined) {
+      dispatch({ type: 'chats/upserted', chat: { ...current, unreadCount: 0 } })
+    }
+  } catch {
+    // Leave the chat unread; the next refresh reflects Beeper's real state.
   }
 }
 

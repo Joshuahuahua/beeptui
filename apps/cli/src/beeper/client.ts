@@ -247,6 +247,13 @@ export class BeeperAdapter {
     })
   }
 
+  /** Mark a chat read through its newest message (explicit open of the chat). */
+  async markRead(chatID: string): Promise<void> {
+    return this.#guard(async () => {
+      await this.#client.chats.markRead(chatID)
+    })
+  }
+
   /** Add a reaction to a message (only on an explicit user action — invariant 5).
    *  Capability is gated by the caller; Beeper owns the final say and a rejection
    *  surfaces as a normalized error the caller shows honestly (invariant 8). */
