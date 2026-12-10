@@ -423,6 +423,9 @@ Custom emojis (message-body `<img data-mx-emoticon>` and reactions with an `imgU
 `v` on a message with an image opens the `imageViewer` overlay (`tui/components/ImageViewer.tsx`): a centered popup that asks the same `ImagePreviewCache` for a larger block (terminal size minus margins), so kitty and cell rendering both work.
 Esc, q, v or ⏎ close it.
 
+`K` on a message opens the `messageInfo` overlay (`tui/components/MessageInfo.tsx`, data from `state/message-info.ts`): sender, full time, wrapped text, reactions (one row per key, grouped, with the reactors' names from `reactorNames` over the loaded messages and custom emojis drawn like the inline ones; unknown reactors show as `Someone`), the attachment line (Beeper allows one per message) with an image or video-poster preview via `ImagePreviewCache`, and the message's links.
+`j`/`k` move `linkCursor` (reuses `linkMenu/moved`); ⏎ opens the highlighted link, `o` the attachment (else the link), `d` saves the attachment, `p` plays a video attachment or a video link, `y` copies the text, PgUp/PgDn or Ctrl+U/Ctrl+D scroll long text (`infoScroll`, `messageInfo/scrolled`), Esc/q/K close.
+
 ### Pasting images into compose (`tui/clipboard-image.ts`)
 
 Ctrl+V in compose reads a PNG or JPEG off the Linux clipboard (`wl-paste`, then `xclip`; macOS later).

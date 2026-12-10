@@ -695,6 +695,7 @@ export function reduce(state: AppState, event: AppEvent): AppState {
         themeCursor: 0,
         muteCursor: 0,
         linkCursor: 0,
+        infoScroll: 0,
       }
 
     case 'overlay/closed':
@@ -723,6 +724,12 @@ export function reduce(state: AppState, event: AppEvent): AppState {
         linkCursor: Math.min(Math.max(0, max), Math.max(0, state.linkCursor + event.delta)),
       }
     }
+
+    case 'messageInfo/scrolled':
+      return {
+        ...state,
+        infoScroll: Math.min(Math.max(0, event.max), Math.max(0, state.infoScroll + event.delta)),
+      }
 
     case 'mute/expirySet': {
       const muteUntil = { ...state.muteUntil }

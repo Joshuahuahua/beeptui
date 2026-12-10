@@ -162,6 +162,95 @@ describe('App shell', () => {
     expect(store.getState().overlay).toBe('none')
   })
 
+  describe('K message info', () => {
+    async function infoApp(message: Record<string, unknown>) {
+      const store = seededStore()
+      store.dispatch({ type: 'chat/selected', chatId: 'c1' })
+      store.dispatch({ type: 'focus/changed', focus: 'conversation' })
+      store.dispatch({
+        type: 'messages/loaded',
+        chatId: 'c1',
+        page: 'initial',
+        messages: [
+          {
+            id: 'm1',
+            chatId: 'c1',
+            accountId: 'a',
+            senderId: 'g',
+            senderName: 'Grace',
+            timestamp: '2026-07-30T09:05:00.000Z',
+            sortKey: '1',
+            isSender: false,
+            isUnread: false,
+            ...message,
+          },
+        ],
+        hasMoreOlder: false,
+      })
+      const calls: string[] = []
+      const app = await renderApp(store, {
+        onOpenLink: (url: string) => calls.push(`link:${url}`),
+        onOpenAttachment: () => calls.push('open'),
+        onSaveAttachment: () => calls.push('save'),
+      })
+      await app.renderOnce()
+      return { store, calls, ...app }
+    }
+
+    test('K shows sender, text and links; j/⏎ open the highlighted link; q closes', async () => {
+      const { store, calls, renderOnce, captureCharFrame, mockInput } = await infoApp({
+        text: 'read https://a.example/one then https://b.example/two',
+      })
+      await mockInput.pressKey('k', { shift: true })
+      expect(store.getState().overlay).toBe('messageInfo')
+      await renderOnce()
+      const frame = captureCharFrame()
+      expect(frame).toContain('Message info')
+      expect(frame).toContain('From: Grace')
+      expect(frame).toContain('https://b.example/two')
+      await mockInput.pressKey('j')
+      await mockInput.pressKey('RETURN')
+      expect(calls).toEqual(['link:https://b.example/two'])
+      expect(store.getState().overlay).toBe('messageInfo')
+      await mockInput.pressKey('q')
+      expect(store.getState().overlay).toBe('none')
+    })
+
+    test('lists reactions with who reacted, grouped by reaction', async () => {
+      const { renderOnce, captureCharFrame, mockInput } = await infoApp({
+        text: 'hello',
+        reactions: [{ key: '👍', count: 2, isEmoji: true, participantIds: ['g', 'zz'] }],
+      })
+      await mockInput.pressKey('k', { shift: true })
+      await renderOnce()
+      expect(captureCharFrame()).toContain('👍 ×2 Grace, Someone')
+    })
+
+    test('PgDn scrolls long text', async () => {
+      const text = Array.from({ length: 60 }, (_, i) => `line${i}`).join('\n')
+      const { store, renderOnce, captureCharFrame, mockInput } = await infoApp({ text })
+      await mockInput.pressKey('k', { shift: true })
+      await renderOnce()
+      expect(captureCharFrame()).toContain('line0')
+      await mockInput.pressKey('d', { ctrl: true })
+      expect(store.getState().infoScroll).toBeGreaterThan(0)
+      await renderOnce()
+      await renderOnce()
+      expect(captureCharFrame()).not.toContain('line0')
+    })
+
+    test('o opens and d saves the attachment', async () => {
+      const { store, calls, mockInput } = await infoApp({
+        attachments: [{ kind: 'file', fileName: 'a.pdf', id: 'mxc://x' }],
+      })
+      await mockInput.pressKey('k', { shift: true })
+      expect(store.getState().overlay).toBe('messageInfo')
+      await mockInput.pressKey('o')
+      await mockInput.pressKey('d')
+      expect(calls).toEqual(['open', 'save'])
+    })
+  })
+
   describe('o on a message with links', () => {
     async function linkApp(text: string) {
       const store = seededStore()

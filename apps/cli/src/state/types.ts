@@ -62,6 +62,8 @@ export type Overlay =
   | 'muteMenu'
   /** The link picker for a message with several links (`o`). */
   | 'linkMenu'
+  /** The message-info popup (`K`): sender, time, text, preview, attachment and links. */
+  | 'messageInfo'
 
 /** One message-search hit, enriched with the chat context the palette renders. */
 export interface MessageSearchHit {
@@ -193,6 +195,8 @@ export interface AppState {
   muteCursor: number
   /** Cursor into the link picker (while that overlay is open). */
   linkCursor: number
+  /** First visible row of the message-info popup's text. */
+  infoScroll: number
   /** Chats on a timed mute -> epoch ms when it lapses. Absent = not on a timer. */
   muteUntil: Record<string, number>
   /** True when messages arrived in the active chat while scrolled up. */
@@ -261,6 +265,7 @@ export const initialState: AppState = {
   themeCursor: 0,
   muteCursor: 0,
   linkCursor: 0,
+  infoScroll: 0,
   muteUntil: {},
   newMessagesBelow: false,
   olderPagePending: null,
@@ -327,6 +332,8 @@ export type AppEvent =
   /** Move the mute-menu cursor. */
   | { type: 'muteMenu/moved'; delta: number }
   | { type: 'linkMenu/moved'; delta: number }
+  /** Scroll the message-info text; `max` is the largest offset the current layout allows. */
+  | { type: 'messageInfo/scrolled'; delta: number; max: number }
   /** Record (or, with null, clear) when a chat's timed mute lapses. */
   | { type: 'mute/expirySet'; chatId: string; until: number | null }
   /** Move the Settings-flyout cursor. */

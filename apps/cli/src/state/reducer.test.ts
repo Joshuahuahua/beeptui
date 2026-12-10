@@ -1758,3 +1758,16 @@ describe('pending images', () => {
     expect(run([{ type: 'image/cleared', chatId: 'c1' }])).toBe(initialState)
   })
 })
+
+describe('messageInfo/scrolled', () => {
+  test('clamps to 0..max and resets when an overlay opens', () => {
+    let s = run([{ type: 'messageInfo/scrolled', delta: 5, max: 8 }])
+    expect(s.infoScroll).toBe(5)
+    s = run([{ type: 'messageInfo/scrolled', delta: 9, max: 8 }], s)
+    expect(s.infoScroll).toBe(8)
+    s = run([{ type: 'messageInfo/scrolled', delta: -99, max: 8 }], s)
+    expect(s.infoScroll).toBe(0)
+    s = run([{ type: 'messageInfo/scrolled', delta: 3, max: 8 }])
+    expect(run([{ type: 'overlay/opened', overlay: 'messageInfo' }], s).infoScroll).toBe(0)
+  })
+})

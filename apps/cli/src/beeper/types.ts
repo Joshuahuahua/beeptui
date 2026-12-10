@@ -94,6 +94,8 @@ export interface ReactionSummary {
   isEmoji: boolean
   /** A custom emoji's image (`mxc://` URL); absent for Unicode and plain-key reactions. */
   imgURL?: string
+  /** Participant ids of everyone who reacted with this key. */
+  participantIds?: string[]
 }
 
 export interface MessageSummary {
@@ -216,12 +218,15 @@ function mapReactions(
   const byKey = new Map<string, ReactionSummary>()
   for (const r of reactions) {
     const existing = byKey.get(r.reactionKey)
-    if (existing) existing.count += 1
-    else {
+    if (existing) {
+      existing.count += 1
+      existing.participantIds?.push(r.participantID)
+    } else {
       byKey.set(r.reactionKey, {
         key: r.reactionKey,
         count: 1,
         isEmoji: r.emoji ?? false,
+        participantIds: [r.participantID],
         ...(r.emoji !== true && r.imgURL !== undefined ? { imgURL: r.imgURL } : {}),
       })
     }

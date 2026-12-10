@@ -12,6 +12,7 @@ export type Command =
   | 'bottom'
   | 'compose'
   | 'view-image'
+  | 'message-info'
   | 'retry'
   | 'archive-chat'
   | 'mute-chat'
@@ -102,6 +103,13 @@ export const KEYMAP: readonly Binding[] = [
     display: 'v',
     command: 'view-image',
     description: 'View the selected image or video',
+    context: 'conversation',
+  },
+  {
+    keys: ['shift+k'],
+    display: 'K',
+    command: 'message-info',
+    description: 'Message info (sender, text, attachment, links)',
     context: 'conversation',
   },
   {

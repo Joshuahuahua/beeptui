@@ -41,6 +41,15 @@ function pngDimensions(bytes: Uint8Array): { width: number; height: number } | n
   return { width: view.getUint32(16), height: view.getUint32(20) }
 }
 
+/** Why `decodeImage` would refuse these bytes, when the header alone says so (PNG too many
+ *  pixels). Null when the cause is not knowable without decoding. */
+export function oversizedReason(bytes: Uint8Array): string | null {
+  if (!isPng(bytes)) return null
+  const dims = pngDimensions(bytes)
+  if (dims === null || dims.width * dims.height <= MAX_IMAGE_PIXELS) return null
+  return `image is too large (${dims.width}×${dims.height})`
+}
+
 export function decodeImage(bytes: Uint8Array): DecodedImage | null {
   try {
     if (isPng(bytes)) {

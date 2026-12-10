@@ -141,8 +141,8 @@ describe('mapMessage', () => {
   test('aggregates reactions by key with counts; omits when absent', () => {
     const [withMeta, plain] = messagesFixture.map(mapMessage)
     expect(withMeta?.reactions).toEqual([
-      { key: '👍', count: 2, isEmoji: true },
-      { key: '🎉', count: 1, isEmoji: true },
+      { key: '👍', count: 2, isEmoji: true, participantIds: ['p1', 'p2'] },
+      { key: '🎉', count: 1, isEmoji: true, participantIds: ['p3'] },
     ])
     expect(plain && 'reactions' in plain).toBe(false)
   })
@@ -163,8 +163,14 @@ describe('mapMessage', () => {
       ],
     })
     expect(mapped.reactions).toEqual([
-      { key: 'mxc://example.test/e', count: 1, isEmoji: false, imgURL: 'mxc://example.test/e' },
-      { key: '🎉', count: 1, isEmoji: true },
+      {
+        key: 'mxc://example.test/e',
+        count: 1,
+        isEmoji: false,
+        imgURL: 'mxc://example.test/e',
+        participantIds: ['p1'],
+      },
+      { key: '🎉', count: 1, isEmoji: true, participantIds: ['p1'] },
     ])
   })
 

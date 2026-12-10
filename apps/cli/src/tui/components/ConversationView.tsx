@@ -87,7 +87,7 @@ function rowStyle(
 
 /** Render one styled run as nested bold/italic/underline modifier spans — those
  *  set the real terminal attributes (a `style` bool on `<span>` does not). */
-function renderRun(
+export function renderRun(
   run: StyledRun,
   key: number,
   linkColor?: string,

@@ -22,6 +22,7 @@ import {
   SETTINGS_ITEMS,
 } from '@/state/reactions.ts'
 import { isImageAttachment, isVideoAttachment } from '@/state/message-format.ts'
+import { describeMessage, reactorNames } from '@/state/message-info.ts'
 import { RAIL_ARCHIVED_ID, RAIL_SETTINGS_ID } from '@/state/types.ts'
 import { edgeSelection, moveSelection } from '@/tui/navigation.ts'
 import { helpGroups, KEYMAP, resolveCommand, resolveKey, type Binding } from '@/tui/keymap.ts'
@@ -30,7 +31,7 @@ import type { Store } from '@/state/store.ts'
 import { InboxPane, networkColor, type NetworkColors } from '@/tui/components/InboxPane.tsx'
 import { NetworkRail } from '@/tui/components/NetworkRail.tsx'
 import { LinkMenu } from '@/tui/components/LinkMenu.tsx'
-import { allMessageLinks, firstVideoLink, messageLinks } from '@/state/links.ts'
+import { allMessageLinks, firstVideoLink, isVideoLink, messageLinks } from '@/state/links.ts'
 import { MuteMenu } from '@/tui/components/MuteMenu.tsx'
 import { muteOptionsFor, type MuteOption } from '@/state/mute.ts'
 import { SettingsMenu } from '@/tui/components/SettingsMenu.tsx'
@@ -38,6 +39,7 @@ import { ThemePicker } from '@/tui/components/ThemePicker.tsx'
 import { StatusBar } from '@/tui/components/StatusBar.tsx'
 import type { PasteResult } from '@/tui/clipboard-text.ts'
 import { ImageViewer } from '@/tui/components/ImageViewer.tsx'
+import { infoLayout, MessageInfo } from '@/tui/components/MessageInfo.tsx'
 import { ConversationView, type ConversationMenu } from '@/tui/components/ConversationView.tsx'
 import type { ImagePreviewCache } from '@/tui/image-preview-cache.ts'
 import { searchEmoji } from '@/state/emoji-data.ts'
@@ -404,6 +406,60 @@ export function App({
       return
     }
 
+    if (s.overlay === 'messageInfo') {
+      // K's popup. j/k walk the links; ⏎ opens the highlighted link, `o` the attachment (else
+      // the link), `d` saves the attachment, `p` plays a video, `y` copies the text.
+      const target = selectSelectedMessage(s)
+      const links = messageLinks(target)
+      const link = links[s.linkCursor]
+      const hasAttachment = (target?.attachments?.[0]?.id ?? undefined) !== undefined
+      const preview = firstPreviewAttachment(target)
+      const isVideo = preview !== null && isVideoAttachment(preview) && !isImageAttachment(preview)
+      if (key.name === 'escape' || key.sequence === 'q' || key.sequence === 'K') {
+        previewCache?.cancelPriority()
+        store.dispatch({ type: 'overlay/closed' })
+      } else if (key.name === 'pageup' || key.name === 'pagedown' || key.ctrl === true) {
+        // PgUp/PgDn (or Ctrl+U/Ctrl+D) scroll the text half a page; the layout gives the limit.
+        if (target !== null) {
+          const layout = infoLayout(
+            describeMessage(target, reactorNames(selectActiveConversation(s).messages)),
+            preview !== null,
+            width,
+            height
+          )
+          const up = key.name === 'pageup' || key.name === 'u'
+          const down = key.name === 'pagedown' || key.name === 'd'
+          if (up || down) {
+            const step = Math.max(1, Math.floor(layout.textRows / 2))
+            store.dispatch({
+              type: 'messageInfo/scrolled',
+              delta: up ? -step : step,
+              max: layout.maxScroll,
+            })
+          }
+        }
+      } else if (key.name === 'up' || key.sequence === 'k') {
+        store.dispatch({ type: 'linkMenu/moved', delta: -1 })
+      } else if (key.name === 'down' || key.sequence === 'j') {
+        store.dispatch({ type: 'linkMenu/moved', delta: 1 })
+      } else if (key.name === 'return' || key.name === 'enter') {
+        if (link !== undefined) onOpenLink(link)
+        else if (hasAttachment) onOpenAttachment()
+      } else if (key.sequence === 'o') {
+        if (hasAttachment) onOpenAttachment()
+        else if (link !== undefined) onOpenLink(link)
+      } else if (key.sequence === 'd') {
+        if (hasAttachment) onSaveAttachment()
+      } else if (key.sequence === 'p') {
+        if (isVideo) onPlayVideo?.()
+        else if (!hasAttachment && link !== undefined && isVideoLink(link)) onPlayVideoLink?.(link)
+      } else if (key.sequence === 'y') {
+        const text = htmlToPlainText(target?.text ?? '').trim()
+        if (text.length > 0) onYank?.(text)
+      }
+      return
+    }
+
     if (s.overlay === 'imageViewer') {
       // Esc, q, v or ⏎ dismiss; `o` opens the attachment externally and keeps the popup up.
       // On a video, ⏎ or `p` plays it in the terminal instead of dismissing.
@@ -763,6 +819,11 @@ export function App({
       case 'bottom':
         store.dispatch({ type: 'messageSelection/moved', delta: conv.messages.length })
         break
+      case 'message-info':
+        if (selectSelectedMessage(s) !== null) {
+          store.dispatch({ type: 'overlay/opened', overlay: 'messageInfo' })
+        }
+        break
       case 'view-image':
         // `v` pops the selected message's image up enlarged in the middle of the screen.
         if (firstPreviewAttachment(selectSelectedMessage(s)) !== null) {
@@ -881,6 +942,8 @@ export function App({
     ) : state.overlay === 'themePicker' ? (
       <ThemePicker names={themeNames} cursor={state.themeCursor} active={state.themeName} />
     ) : null
+
+  const infoMessage = state.overlay === 'messageInfo' ? selectSelectedMessage(state) : null
 
   const viewedImage =
     state.overlay === 'imageViewer' ? firstPreviewAttachment(selectSelectedMessage(state)) : null
@@ -1005,6 +1068,15 @@ export function App({
               cursor={state.linkCursor}
             />
           </box>
+        ) : null}
+        {infoMessage !== null ? (
+          <MessageInfo
+            message={infoMessage}
+            cursor={state.linkCursor}
+            scrollOffset={state.infoScroll}
+            names={reactorNames(selectActiveConversation(state).messages)}
+            cache={previewCache}
+          />
         ) : null}
         {viewedImage !== null ? (
           <ImageViewer

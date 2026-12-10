@@ -18,6 +18,7 @@ import { BeeperError } from '@/beeper/errors.ts'
 import { PosterError } from '@/tui/video-poster.ts'
 import { buildPreviewPixels } from '@/tui/image-pipeline.ts'
 import type { PreviewRun, PreviewRunner } from '@/tui/image-worker-client.ts'
+import { oversizedReason } from '@/tui/image-decode.ts'
 import { MAX_PLACEHOLDER_CELLS } from '@/tui/kitty-graphics.ts'
 import type { KittyImages } from '@/tui/kitty-images.ts'
 import { toLocalPath } from '@/tui/os-open.ts'
@@ -232,7 +233,9 @@ export class ImagePreviewCache {
         const { localPath } = await this.#io.download(attachmentId)
         if (job.cancelled) return { status: 'failed' }
         bytes = await this.#io.readFile(localPath)
-        if (bytes.byteLength > this.#io.maxFileBytes) return { status: 'failed' }
+        if (bytes.byteLength > this.#io.maxFileBytes) {
+          return { status: 'failed', reason: 'file is too large to preview' }
+        }
         if (!isDecodable(bytes)) {
           // A GIF or WebP: show its first frame, taken by ffmpeg.
           const frame = this.#convert === null ? null : await this.#convert(localPath)
@@ -242,6 +245,7 @@ export class ImagePreviewCache {
         }
       }
       if (job.cancelled) return { status: 'failed' }
+      const tooBig = oversizedReason(bytes) // read before the worker takes the bytes
       const kitty = this.#kitty
       // With real pixels the terminal's actual cell shape decides the fit, so the image
       // fills the block without being squashed or stretched.
@@ -255,7 +259,9 @@ export class ImagePreviewCache {
       })
       job.abort = running.cancel
       const out = await running.result
-      if (job.cancelled || out === null) return { status: 'failed' }
+      if (job.cancelled) return { status: 'failed' }
+      if (out === null)
+        return { status: 'failed', reason: tooBig ?? 'the image could not be decoded' }
       if (out.pixels && kitty !== null && cell !== null) {
         const id = kitty.transmit({
           rgba: out.rgba,
