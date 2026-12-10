@@ -1,8 +1,14 @@
+import emojibase from 'emojibase-data/en/compact.json'
+
 /**
- * A built-in emoji table for the free reaction picker: `emoji name words...`.
- * Beeper accepts any emoji as a reaction key, but a terminal has no native
- * picker, so this gives search-by-name; anything not listed can be typed or
- * pasted directly (see `searchEmoji`).
+ * Emoji data for the free reaction picker.
+ * Beeper accepts any emoji as a reaction key, but a terminal has no native picker,
+ * so this gives search-by-name.
+ * `TABLE` is a hand-curated `emoji name words...` list that ranks first, so common
+ * emojis surface before the long tail.
+ * The rest comes from the full Unicode/CLDR set in `emojibase-data` (bundled at
+ * build time, no runtime fetch).
+ * Skin-tone variants are left out; the base emoji is offered.
  */
 const TABLE = `
 😀 grinning smile happy
@@ -180,15 +186,40 @@ export interface EmojiEntry {
   name: string
 }
 
-export const EMOJI_TABLE: readonly EmojiEntry[] = TABLE.split('\n')
+const CURATED: EmojiEntry[] = TABLE.split('\n')
   .map((line) => line.trim())
   .filter((line) => line.length > 0)
   .map((line) => {
     const space = line.indexOf(' ')
     return { emoji: line.slice(0, space), name: line.slice(space + 1) }
   })
-  // The table repeats nothing, but guard against a copy-paste duplicate.
-  .filter((e, i, all) => all.findIndex((x) => x.emoji === e.emoji) === i)
+
+interface EmojibaseEntry {
+  unicode: string
+  label: string
+  tags?: string[]
+  group?: number
+}
+
+/** Emojibase group 2 is skin-tone components; entries with no group are regional indicators. */
+const COMPONENT_GROUP = 2
+
+const FULL: EmojiEntry[] = (emojibase as EmojibaseEntry[])
+  .filter((e) => e.group !== undefined && e.group !== COMPONENT_GROUP)
+  .map((e) => ({ emoji: e.unicode, name: [e.label, ...(e.tags ?? [])].join(' ') }))
+
+/** Curated entries first, then the full set; deduplicated by emoji (ignoring the VS16 selector). */
+export const EMOJI_TABLE: readonly EmojiEntry[] = (() => {
+  const seen = new Set<string>()
+  const out: EmojiEntry[] = []
+  for (const e of [...CURATED, ...FULL]) {
+    const key = e.emoji.replace(/\uFE0F/g, '')
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(e)
+  }
+  return out
+})()
 
 /** Matches anything that is not plain ASCII, i.e. a typed or pasted emoji. */
 const NON_ASCII = /[^\x00-\x7f]/

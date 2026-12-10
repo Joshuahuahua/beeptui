@@ -82,7 +82,7 @@ JSX: `react-jsx` with `jsxImportSource: "@opentui/react"`.
 | `state/reactions.ts`                                                                                                           | action-menu items and quick reactions                                                |
 | `state/message-layout.ts`                                                                                                      | message to exact rows (`layOutMessages`, `IMAGE_BLOCK_ROWS = 8`)                     |
 | `state/unread.ts`                                                                                                              | `findUnreadAnchor`: first unread inbound message, and whether older pages are needed |
-| `state/emoji-data.ts`                                                                                                          | emoji table and `searchEmoji` for the picker's `/` search                            |
+| `state/emoji-data.ts`                                                                                                          | curated emoji list + full Unicode set (`emojibase-data`) and `searchEmoji`           |
 | `tui/clipboard-text.ts`                                                                                                        | `writeClipboardText` (`y` yank, stdin) and `readClipboardText` (Ctrl+V text paste)   |
 | `state/conversation-scroll.ts`                                                                                                 | viewport math and column geometry constants                                          |
 | `state/message-html.ts`                                                                                                        | HTML to styled runs (`htmlToStyledLines`)                                            |
@@ -416,7 +416,7 @@ One link opens in the default browser via `openUrl` (`os-open.ts`); several show
 `y` on a message copies its plain text via `tui/clipboard-text.ts` (text goes over stdin, never
 argv) and shows a notice with the result.
 `shouldNotify` (`tui/notify.ts`) skips muted chats.
-The reaction picker's `/` opens an `emojiSearch` overlay (type, or paste an emoji).
+The reaction picker's `/` opens an `emojiSearch` overlay (type, or paste an emoji). It searches a curated list first, then the full Unicode set from the bundled `emojibase-data` (no skin-tone variants).
 
 `v` on a message with an image opens the `imageViewer` overlay (`tui/components/ImageViewer.tsx`): a centered popup that asks the same `ImagePreviewCache` for a larger block (terminal size minus margins), so kitty and cell rendering both work.
 Esc, q, v or ⏎ close it.

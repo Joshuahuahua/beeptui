@@ -41,3 +41,19 @@ describe('emoji search reducer', () => {
     expect(s.emojiResultCursor).toBe(searchEmoji('heart').length - 1)
   })
 })
+
+describe('full emoji set', () => {
+  test('covers far more than the curated list, without skin-tone components', () => {
+    expect(EMOJI_TABLE.length).toBeGreaterThan(1500)
+    expect(EMOJI_TABLE.some((e) => e.emoji === '🏻')).toBe(false)
+  })
+
+  test('long-tail emojis are searchable by name', () => {
+    expect(searchEmoji('sloth').some((e) => e.emoji === '🦥')).toBe(true)
+    expect(searchEmoji('flag japan').length).toBeGreaterThan(0)
+  })
+
+  test('curated entries rank first', () => {
+    expect(EMOJI_TABLE[0]?.emoji).toBe('😀')
+  })
+})

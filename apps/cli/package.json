@@ -21,6 +21,7 @@
     "@beeper/desktop-api": "5.0.0",
     "@opentui/core": "0.4.5",
     "@opentui/react": "0.4.5",
+    "emojibase-data": "18.0.0",
     "jpeg-js": "^0.4.4",
     "pngjs": "^7.0.0",
     "react": "19.2.8"
