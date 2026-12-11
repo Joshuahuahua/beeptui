@@ -718,6 +718,9 @@ export function App({
             chatId: moveSelection(currentRows, s.selectedChatId, -count),
           })
           break
+        case 'top':
+          store.dispatch({ type: 'chat/selected', chatId: edgeSelection(currentRows, 'top') })
+          break
         case 'bottom':
           store.dispatch({ type: 'chat/selected', chatId: edgeSelection(currentRows, 'bottom') })
           break
@@ -815,6 +818,9 @@ export function App({
         break
       case 'move-down':
         store.dispatch({ type: 'messageSelection/moved', delta: 1 })
+        break
+      case 'top':
+        store.dispatch({ type: 'messageSelection/moved', delta: -conv.messages.length })
         break
       case 'bottom':
         store.dispatch({ type: 'messageSelection/moved', delta: conv.messages.length })

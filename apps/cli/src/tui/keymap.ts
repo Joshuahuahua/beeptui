@@ -9,6 +9,7 @@ export type Command =
   | 'move-up'
   | 'open'
   | 'back'
+  | 'top'
   | 'bottom'
   | 'compose'
   | 'view-image'
@@ -61,6 +62,13 @@ export const KEYMAP: readonly Binding[] = [
     display: '⏎ / l',
     command: 'open',
     description: 'Open chat',
+    context: 'inbox',
+  },
+  {
+    keys: ['g'],
+    display: 'g',
+    command: 'top',
+    description: 'Jump to top / oldest',
     context: 'inbox',
   },
   {
