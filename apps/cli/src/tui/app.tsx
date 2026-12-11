@@ -292,9 +292,20 @@ export function App({
       if (key.name === 'escape') {
         store.dispatch({ type: 'overlay/closed' })
       } else if (key.name === 'return' || key.name === 'enter') {
-        const top = searchChats(s.searchQuery, currentRows)[0]
-        if (top) onOpenChat(top.id)
+        const picked = searchChats(s.searchQuery, currentRows)[s.searchCursor]
+        if (picked) onOpenChat(picked.id)
         store.dispatch({ type: 'overlay/closed' })
+      } else if (
+        key.name === 'up' ||
+        key.name === 'down' ||
+        (key.ctrl && (key.name === 'p' || key.name === 'n'))
+      ) {
+        const up = key.name === 'up' || key.name === 'p'
+        store.dispatch({
+          type: 'search/cursorMoved',
+          delta: up ? -1 : 1,
+          count: Math.min(12, searchChats(s.searchQuery, currentRows).length),
+        })
       } else if (key.name === 'backspace') {
         store.dispatch({ type: 'search/queryChanged', query: s.searchQuery.slice(0, -1) })
       } else if (
@@ -958,7 +969,11 @@ export function App({
     state.overlay === 'help' ? (
       <HelpOverlay groups={helpGroups(keymap)} />
     ) : state.overlay === 'search' ? (
-      <SearchPalette query={state.searchQuery} results={searchChats(state.searchQuery, rows)} />
+      <SearchPalette
+        query={state.searchQuery}
+        results={searchChats(state.searchQuery, rows)}
+        cursor={state.searchCursor}
+      />
     ) : state.overlay === 'messageSearch' ? (
       <MessageSearchPalette state={state.messageSearch} />
     ) : null

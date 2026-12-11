@@ -1771,3 +1771,16 @@ describe('messageInfo/scrolled', () => {
     expect(run([{ type: 'overlay/opened', overlay: 'messageInfo' }], s).infoScroll).toBe(0)
   })
 })
+
+describe('chat search cursor', () => {
+  test('moves within the results, clamps, and resets when the query changes', () => {
+    let s = reduce(initialState, { type: 'search/cursorMoved', delta: 1, count: 3 })
+    s = reduce(s, { type: 'search/cursorMoved', delta: 5, count: 3 })
+    expect(s.searchCursor).toBe(2)
+    s = reduce(s, { type: 'search/cursorMoved', delta: -9, count: 3 })
+    expect(s.searchCursor).toBe(0)
+    s = reduce(s, { type: 'search/cursorMoved', delta: 1, count: 3 })
+    s = reduce(s, { type: 'search/queryChanged', query: 'a' })
+    expect(s.searchCursor).toBe(0)
+  })
+})

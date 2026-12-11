@@ -687,6 +687,7 @@ export function reduce(state: AppState, event: AppEvent): AppState {
         ...state,
         overlay: event.overlay,
         searchQuery: '',
+        searchCursor: 0,
         actionCursor: 0,
         emojiCursor: 0,
         emojiQuery: '',
@@ -699,7 +700,7 @@ export function reduce(state: AppState, event: AppEvent): AppState {
       }
 
     case 'overlay/closed':
-      return { ...state, overlay: 'none', searchQuery: '' }
+      return { ...state, overlay: 'none', searchQuery: '', searchCursor: 0 }
 
     case 'viewport/measured':
       if (event.rows === state.viewportRows && event.cols === state.viewportCols) return state
@@ -771,7 +772,12 @@ export function reduce(state: AppState, event: AppEvent): AppState {
     }
 
     case 'search/queryChanged':
-      return { ...state, searchQuery: event.query }
+      return { ...state, searchQuery: event.query, searchCursor: 0 }
+    case 'search/cursorMoved':
+      return {
+        ...state,
+        searchCursor: Math.max(0, Math.min(event.count - 1, state.searchCursor + event.delta)),
+      }
 
     case 'merge/sourcesLoaded': {
       const prev = state.mergeSources[event.chatId]

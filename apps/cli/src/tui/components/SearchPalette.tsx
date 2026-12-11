@@ -5,11 +5,12 @@ import { useTheme } from '@/tui/theme/context.tsx'
 export interface SearchPaletteProps {
   query: string
   results: ChatSearchResult[]
+  cursor: number
 }
 
 /** The `/` chat-search palette. Type to fuzzy-filter; ⏎ jumps to the top
- *  (highlighted) result; Esc dismisses. Presentational — the App owns input. */
-export function SearchPalette({ query, results }: SearchPaletteProps) {
+ *  highlighted result (↑/↓ move); Esc dismisses. Presentational — the App owns input. */
+export function SearchPalette({ query, results, cursor }: SearchPaletteProps) {
   const theme = useTheme()
   const shown = results.slice(0, 12)
   return (
@@ -21,15 +22,17 @@ export function SearchPalette({ query, results }: SearchPaletteProps) {
     >
       <text style={{ flexShrink: 0 }}>{`/ ${query}▏`}</text>
       <text style={{ flexShrink: 0, fg: theme.muted }}>
-        {results.length === 0 && query.length > 0 ? 'No matches' : 'Enter to jump · Esc to cancel'}
+        {results.length === 0 && query.length > 0
+          ? 'No matches'
+          : '↑/↓ to move · Enter to jump · Esc to cancel'}
       </text>
       <box style={{ flexGrow: 1, flexDirection: 'column' }}>
         {shown.map((result, index) => (
           <text
             key={result.id}
-            style={index === 0 ? { bg: theme.selectionBg, fg: theme.selectionFg } : {}}
+            style={index === cursor ? { bg: theme.selectionBg, fg: theme.selectionFg } : {}}
           >
-            {`${index === 0 ? '›' : ' '} ${networkMarker(result.network)}  ${result.title}`}
+            {`${index === cursor ? '›' : ' '} ${networkMarker(result.network)}  ${result.title}`}
           </text>
         ))}
       </box>

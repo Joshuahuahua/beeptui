@@ -210,6 +210,8 @@ export interface AppState {
   overlay: Overlay
   /** Current chat-search query (only meaningful while the search overlay is open). */
   searchQuery: string
+  /** Highlighted row in the chat-search results. */
+  searchCursor: number
   /** Inbox filter driven by the network rail (scope / archived / unread). */
   filter: InboxFilter
   /** Which rail entry the cursor is on: `'all'`, an accountId, or `'archived'`
@@ -271,6 +273,7 @@ export const initialState: AppState = {
   olderPagePending: null,
   overlay: 'none',
   searchQuery: '',
+  searchCursor: 0,
   filter: { scope: 'all', archived: false, unreadOnly: false },
   railCursor: 'all',
   messageSearch: initialMessageSearch,
@@ -346,6 +349,8 @@ export type AppEvent =
   | { type: 'emojiSearch/queryChanged'; query: string }
   | { type: 'emojiSearch/moved'; delta: number }
   | { type: 'search/queryChanged'; query: string }
+  /** Move the chat-search highlight; `count` is the number of results, so it clamps. */
+  | { type: 'search/cursorMoved'; delta: number; count: number }
   | { type: 'merge/sourcesLoaded'; chatId: string; sources: MergeSource[] }
   /** Cycle which platform a merged chat sends to (Tab). */
   | { type: 'merge/targetCycled'; chatId: string }
