@@ -90,6 +90,7 @@ JSX: `react-jsx` with `jsxImportSource: "@opentui/react"`.
 | `state/text-width.ts`                                                                                                          | `displayWidth`, `toGraphemes` (wide-glyph aware)                                     |
 | `store/store.ts`, `schema.ts`, `persistence.ts`                                                                                | SQLite UI store, migrations, debounced write-through                                 |
 | `tui/launch.ts`                                                                                                                | composition root: wires adapter, store, watch, persistence, renderer                 |
+| `tui/desktop-launch.ts`                                                                                                        | cold start: launch Beeper Desktop if a loopback endpoint isn't answering             |
 | `tui/runtime.ts`                                                                                                               | side effects: `bootstrap`, `openChat`, `submitSend`, `applyWatchEvent`, ...          |
 | `tui/app.tsx`                                                                                                                  | root component: global key handler, layout, overlays                                 |
 | `tui/components/*.tsx`                                                                                                         | panes and overlays (see section 5)                                                   |
@@ -131,7 +132,11 @@ Key rules (from `AGENTS.md` invariants):
 ### Boot sequence (`tui/launch.ts`, `launch(options)`)
 
 1. `resolveConfig()`, build theme registry (built-ins plus `<config dir>/themes/*.json`).
-2. Token via `resolveActiveToken` and `new BeeperAdapter({ endpoint, accessToken })`
+2. If the endpoint is loopback and `getInfo()` fails, `ensureDesktopRunning` starts Beeper Desktop
+   (macOS `open -a Beeper`; Linux `~/Applications/Beeper.AppImage --no-sandbox`, else
+   `gtk-launch beeper`) and polls up to 30s. Best-effort: failure falls through to the normal
+   unreachable state. Remote endpoints are never launched.
+   Token via `resolveActiveToken` and `new BeeperAdapter({ endpoint, accessToken })`
    (or `createDemoGateway()` when `--demo`).
 3. `applyKeymapOverrides(config.keymap)` (throws on unknown command or empty keys).
 4. `createStore(initialState + theme.density/name)`.

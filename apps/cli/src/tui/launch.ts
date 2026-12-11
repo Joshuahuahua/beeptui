@@ -8,6 +8,7 @@ import { queryTmuxHost, shouldUseKittyImages, wrapForTmux } from '@/tui/media-pr
 import { createRoot } from '@opentui/react'
 import { createElement } from 'react'
 import { BeeperAdapter, resolveActiveToken, resolveConfig } from '@/beeper/index.ts'
+import { ensureDesktopRunning, isLocalEndpoint, startBeeperDesktop } from '@/tui/desktop-launch.ts'
 import { App } from '@/tui/app.tsx'
 import { buildThemeRegistry } from '@/tui/theme/resolve.ts'
 import { systemThemeForMode } from '@/tui/theme/theme.ts'
@@ -109,6 +110,19 @@ export async function launch(
     // OAuth session (from `beeptui login`), refreshed if expired. Needs the
     // endpoint's OAuth metadata, so it reads `/v1/info` via a pre-auth adapter.
     const preAuth = new BeeperAdapter({ endpoint })
+    // Cold start: a local endpoint that isn't answering means Desktop isn't running — start it.
+    if (isLocalEndpoint(endpoint)) {
+      await ensureDesktopRunning({
+        probe: () =>
+          preAuth.getInfo().then(
+            () => true,
+            () => false
+          ),
+        start: startBeeperDesktop,
+        sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+        onLaunching: () => console.error('Beeper Desktop is not running, starting it...'),
+      })
+    }
     token = await resolveActiveToken({
       getInfo: () => preAuth.getInfo(),
       http: { fetch, nowMs: Date.now() },
