@@ -37,7 +37,6 @@ import {
   playVideoLink,
   openLink,
   openChat,
-  refreshChats,
   resyncAfterReconnect,
   retrySend,
   runMessageSearch,
@@ -257,7 +256,8 @@ export async function launch(
     renderer.destroy()
   }
   const onRefresh = () => {
-    void refreshChats(gateway, store.dispatch)
+    // Reload the open chat's newest page too, not just the inbox rows.
+    void resyncAfterReconnect(gateway, store.dispatch, store.getState().selectedChatId)
   }
   const onOpenChat = (chatId: string) => {
     void openChat(gateway, store.dispatch, chatId, store.getState)
